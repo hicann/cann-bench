@@ -36,7 +36,12 @@ from typing import Dict, List, Optional
 from html import escape as _escape
 import re
 
-from .report_generator import EvalReport, OperatorReport, format_baseline_source
+from .report_generator import (
+    EvalReport,
+    OperatorReport,
+    format_baseline_source,
+    normal_inf_failure_details,
+)
 from .summary_generator import calculate_geometric_mean
 
 
@@ -398,6 +403,27 @@ def _render_top_tables(ops: List[OperatorReport]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _render_normal_inf_failures(report: EvalReport) -> str:
+    rows = []
+    for operator in report.operators:
+        for case in operator.cases:
+            for detail in normal_inf_failure_details(case.accuracy):
+                cells = (operator.operator, case.case_id, detail)
+                rows.append(
+                    "<tr>"
+                    + "".join(f"<td>{_escape(str(cell))}</td>" for cell in cells)
+                    + "</tr>"
+                )
+    if not rows:
+        return ""
+    return (
+        '<div class="section"><h4>正常域 Inf 逐点比对失败</h4>'
+        '<div class="table-wrap"><table><thead><tr>'
+        "<th>算子</th><th>用例</th><th>失败详情</th>"
+        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></div>"
+    )
+
+
 def _get_category(rel_path: str) -> str:
     """从 proto.yaml 获取算子 category"""
     if not rel_path:
@@ -588,6 +614,7 @@ def render_html_report(
             + "".join(cases)
             + "</ul>"
             + _render_baseline_sources(report)
+            + _render_normal_inf_failures(report)
             + "</body></html>"
         )
 
@@ -685,6 +712,7 @@ def render_html_report(
 
     # 4. Section 4: Operator Details
     html += "\n" + _render_operator_tables(report.operators)
+    html += "\n" + _render_normal_inf_failures(report)
     html += "\n" + _render_baseline_sources(report)
 
     # 5. Certification Seal + closing tags

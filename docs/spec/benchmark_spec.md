@@ -501,7 +501,7 @@ benchmark 总分     = Σ_{所有算子} EachOperatorScore
 所有位置 → 计算整体相对误差 →
   若 MERE < threshold 且 MARE < mare_threshold → 通过 ✓
   若不通过 → 分析失败位置所属场景 →
-    ├─ 正常值域位置失败 → 先按 MERE/MARE 阈值判定，未通过再按 MARE/MERE 比值判定
+    ├─ 正常值域 → 对 native 有限点做共同统计，NaN 点单独做两方比较，再检查 Inf 点
     ├─ 小值域位置失败 → 使用小值域标准判定
     └─ 相消位置失败 → 使用相消标准判定
 ```
@@ -542,11 +542,11 @@ benchmark 总分     = Σ_{所有算子} EachOperatorScore
 | **通过阈值(Threshold)** | 2^-10 | 2^-7 | 2^-13 | 2^-11 | 2^-3 | 2^-2 |
 | **MARE阈值(10 × Threshold)** | 10 × 2^-10 | 10 × 2^-7 | 10 × 2^-13 | 10 × 2^-11 | 10 × 2^-3 | 10 × 2^-2 |
 
-**正常判定：** MERE < Threshold 且 MARE < 10 × Threshold 时，正常值域直接通过，跳过该值域的同精度兜底判定。正常值域为空时，该值域通过。
+**正常判定：** 候选和 Golden 沿用现有 NaN/Inf 预处理，整体精度达标时仍直接通过。进入正常域判定后，有 native 时依次检查有限点、NaN 点、Inf 点；任一阶段失败即停止，空子集跳过并视为通过。无 native 时沿用原两方判定。
 
-**同精度兜底：** 正常判定未通过时，计算同精度参考（native）在同一正常值域内的 MARE、MERE，并与 NPU 的误差指标比较比值：
+**有限点判定：** 候选在 native 有限的正常域点上满足 MERE < Threshold 且 MARE < 10 × Threshold 时，有限点阶段直接通过，仍继续检查 NaN 和 Inf。否则候选和 native 在同一批有限点上统计 MARE、MERE 并比较比值：
 
-同精度参考的正常域 MARE/MERE 含 NaN/Inf 时，判为参考失效，不据此放宽候选精度。
+过滤后同精度参考的 MARE/MERE 仍非有限时，判为参考失效，不据此放宽候选精度。
 
 $$
 \text{MARE\_ratio} = \frac{\text{MARE}_{\text{npu}}}{\max(\text{MARE}_{\text{native}}, S_{ratio})}
@@ -556,7 +556,7 @@ $$
 \text{MERE\_ratio} = \frac{\text{MERE}_{\text{npu}}}{\max(\text{MERE}_{\text{native}}, S_{ratio})}
 $$
 
-两侧均使用同一正常值域和比较基准 $golden_{truncated}$，按上文公式计算最大、平均相对误差。$S$ 为对应输出 dtype 的小值域阈值，见“小值域阈值对应表”。比值分母下限按实际基础精度阈值调整：
+两侧以同一 $golden_{truncated}$ 为比较基准，按各自的统计点集计算最大、平均相对误差。$S$ 为对应输出 dtype 的小值域阈值，见“小值域阈值对应表”。比值分母下限按实际基础精度阈值调整：
 
 $$
 S_{ratio} = S \times \min\left(1, \frac{T_{effective}}{T_{default}}\right)
@@ -571,7 +571,13 @@ $T_{effective}$ 为实际生效的正基础精度阈值，$T_{default}$ 为输�
 | 正常域 MARE 比值 | `mare_ratio_threshold` | 5.0 |
 | 正常域 MERE 比值 | `mere_ratio_threshold` | 1.5 |
 
-**通过标准：** 两项比值均不超过上限，边界比较仅容忍浮点计算舍入误差。正常值域为空时，该值域通过。
+**NaN 两方比较：** 正常域内 native 为 NaN 的点不参与三方统计。仅用处理后的候选和 Golden 在该子集计算误差，要求 MERE < Threshold 且 MARE < 10 × Threshold，不做比值兜底。子集为空则跳过。
+
+**Inf 逐点检查：** 有限点和 NaN 点判定通过后，将原正常域内的 native ±Inf 按候选输出 dtype 饱和为带符号的最大有限值。双方沿用同一比较基准（截断后的 Golden，若为 Inf 则同样饱和），逐点计算候选相对误差与 native 相对误差的比值，沿用 $S_{ratio}$ 保护分母。比值须有限且不超过 MARE 比值上限。每个输出的 `normal_inf_failure_site` 记录首个失败点的展平索引（从 0 开始）、比值和上限；用例的 `normal_inf_failure_ratio` 记录各输出已记录失败比值的最大值，无失败点时为 `null`。
+
+**通过标准：** 有限点统计、NaN 两方比较和 Inf 逐点检查均通过；若使用统计比值，两项比值均不得超过上限（边界仅容忍浮点舍入误差）。原正常值域为空时，该值域通过。
+
+**报告字段：** `output_results` 中的 `normal_mare`、`normal_mere` 不含 native NaN/Inf 点；`normal_native_nan_mare` 和 `normal_native_nan_mere` 单独记录 NaN 子集误差，未统计时为 `null`。用例 `metadata` 分别取各输出已统计的 NaN 子集 MARE、MERE 最大值；均未统计时为 `null`。
 
 ##### 小值域判定
 

@@ -1,6 +1,6 @@
 # 精度对比方案设计文档
 
-> **当前判定入口**：本文保留分值域方法的设计背景；当前完整标准见 [benchmark_spec §4.4](../spec/benchmark_spec.md)，实现见 `utils/compare.py`、`utils/thresholds.py`。整体 MERE/MARE 达标可提前通过；正常域兜底已比较候选/native 的 MARE、MERE 比值，上限分别为 5、1.5，严格自定义阈值会同比缩小比值分母 floor，非有限 native 正常域指标视为参考失效。旧正常域错误数量不再作为判据或报告字段。
+> **当前判定入口**：本文保留分值域方法的设计背景；当前完整标准见 [benchmark_spec §4.4](../spec/benchmark_spec.md)，实现见 `utils/compare.py`、`utils/thresholds.py`。整体 MERE/MARE 达标可提前通过；正常域兜底已比较候选/native 的 MARE、MERE 比值，上限分别为 5、1.5，严格自定义阈值会同比缩小比值分母 floor。native 非有限点按 §2.4 单独处理。旧正常域错误数量不再作为判据或报告字段。
 >
 > 实际参考路由支持 plain / `_oracle` / `_bench` 钩子；MC2 有独立指标和参考健康策略，见 [MC2 指南](../guide/mc2_accuracy.md)。正文中的简化调用和旧阈值表不能替代这些路径。
 
@@ -66,9 +66,13 @@ $$
 
 ### 2.4 正常域同精度兜底（现行）
 
-整体基础精度未直接通过时，对排除小值域/相消位置的正常域统计候选与 native 的 MARE/MERE。候选正常域基础精度达标则直接通过；否则要求 `MARE_ratio <= 5` 且 `MERE_ratio <= 1.5`。分母使用 native 对应误差与 dtype floor 的较大值；严格自定义阈值会按有效阈值/默认阈值的比例缩小 floor。native 正常域指标非有限时为参考失效，不据此放宽精度。
+整体基础精度未直接通过时，正常域按 native 有限点、NaN 点、Inf 点的顺序检查，任一阶段失败即停止；空子集跳过并视为通过。有限点上候选满足 MERE < threshold 且 MARE < 10 × threshold 时，该阶段直接通过，仍继续检查 NaN 和 Inf。否则候选和 native 在同一批有限点上比较误差，检查 `MARE_ratio <= 5` 和 `MERE_ratio <= 1.5`。比值分母使用 native 对应误差与 dtype floor 的较大值；严格自定义阈值会按有效阈值/默认阈值的比例缩小 floor。若参与兜底的 native 统计指标仍非有限，则判为参考失效。
 
-无 native 的路径保留两方比较规则；正常域为空则通过。`normal_mare`、`normal_mare_ratio`、`normal_mere_ratio` 等诊断字段以 `CompareResult` 为准。完整边界和舍入处理见[评测规范](../spec/benchmark_spec.md)。
+正常域内 native NaN 点单独比较预处理后的候选和 Golden，要求 MERE < threshold 且 MARE < 10 × threshold。子集为空则跳过，不影响有限点的统计。
+
+有限点和 NaN 点判定通过后，原正常域内的 native ±Inf 按候选输出 dtype 饱和为带符号极值，再逐点检查相对误差比值是否有限且不超过 5。报告逐输出记录首个失败点（`normal_inf_failure_site`），用例汇总取这些点的最大比值（`normal_inf_failure_ratio`）。
+
+无 native 的路径保留原两方比较规则；原正常域为空则通过。`normal_total_count` 记录参与 `normal_mare`、`normal_mere` 统计的点数；不做统计比值时，`normal_mare_ratio` 和 `normal_mere_ratio` 为 `null`。`normal_native_nan_mare`、`normal_native_nan_mere` 在逐输出报告中记录 NaN 子集误差，用例汇总分别取各输出的最大值；未统计时为 `null`。完整边界和舍入处理见[评测规范](../spec/benchmark_spec.md)。
 
 ## 3. 小值域处理
 

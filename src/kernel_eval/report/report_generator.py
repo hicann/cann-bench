@@ -52,6 +52,32 @@ def format_baseline_source(source):
     return f"{label}：请求 {requested}，来源 {actual}（{origin}）"
 
 
+def normal_inf_failure_details(accuracy):
+    """格式化逐输出 Inf 失败点；无逐输出明细时只展示用例最大比值。"""
+    if not accuracy:
+        return []
+    failures = []
+    for output in accuracy.get("output_results") or []:
+        failure = output.get("normal_inf_failure_site")
+        if failure is not None:
+            failures.append((output.get("index", "未记录"), failure))
+    if not failures:
+        metadata = accuracy.get("metadata") or accuracy
+        ratio = metadata.get("normal_inf_failure_ratio")
+        return [] if ratio is None else [f"正常域 Inf 最大失败误差比值={ratio}"]
+    details = []
+    for output_index, failure in failures:
+        ratio = failure.get("ratio")
+        ratio_text = str(ratio)
+        limit = failure.get("ratio_limit")
+        limit_text = str(limit) if isinstance(limit, (int, float)) else "未记录"
+        details.append(
+            f"输出 {output_index}，展平索引 {failure.get('index', '未记录')}，"
+            f"首个失败误差比值={ratio_text}（要求 ≤ MARE 比值阈值 {limit_text}）"
+        )
+    return details
+
+
 @dataclass
 class EvalResult:
     """单用例评测结果"""
@@ -526,6 +552,9 @@ class ReportGenerator:
                         f"| {case.case_id} | {status_icon} | {elapsed_str} "
                         f"| {speedup_str} | {accuracy_str} |"
                     )
+                    for detail in normal_inf_failure_details(case.accuracy):
+                        detail = detail.replace("\n", " ").replace("|", "&#124;")
+                        lines.append(f"| ↳ 正常域特殊点 | {detail} | | | |")
                     if case.performance_error_msg:
                         reason = (
                             str(case.performance_error_msg)

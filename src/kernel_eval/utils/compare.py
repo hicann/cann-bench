@@ -46,6 +46,8 @@ _logger = logging.getLogger(__name__)
 # Normal-region three-way MARE/MERE ratio limits.
 _NORMAL_MARE_RATIO_LIMIT = 5.0
 _NORMAL_MERE_RATIO_LIMIT = 1.5
+_MARE_THRESHOLD_MULTIPLIER = 10
+_RELATIVE_ERROR_EPSILON = 1e-7
 # Only absorb FP64 reduction/division rounding at the closed ratio limits.
 _NORMAL_RATIO_REL_TOL = 1e-12
 
@@ -174,11 +176,18 @@ class CompareResult:
     cancel_total_count: int = 0  # 相消位置总计数
     small_value_passed: bool = True  # 小值域兜底判定是否通过
     cancel_passed: bool = True  # 相消兜底判定是否通过
-    normal_total_count: int = 0  # 兜底时统计正常域元素数；整体提前通过时未统计，保持 0
+    normal_total_count: int = 0  # 兜底时参与候选正常域统计的元素数；整体提前通过时为 0
     normal_passed: bool = True  # 正常值域同精度兜底判定是否通过
     normal_mare: float = 0.0  # 正常域最大相对误差；整体提前通过时未统计，保持 0
+    normal_mere: float = 0.0
+    normal_native_nan_mare: Optional[float] = None
+    normal_native_nan_mere: Optional[float] = None
     normal_mare_ratio: Optional[float] = None
     normal_mere_ratio: Optional[float] = None
+    normal_inf_failure_ratio: Optional[Union[float, str]] = None
+    normal_inf_failure_site: Optional[Dict[str, Any]] = (
+        None  # single-tensor comparison only
+    )
     error_msg: Optional[str] = None
     output_results: List[SingleOutputResult] = field(
         default_factory=list
@@ -208,8 +217,12 @@ class CompareResult:
             "normal_total_count": self.normal_total_count,
             "normal_passed": self.normal_passed,
             "normal_mare": self.normal_mare,
+            "normal_mere": self.normal_mere,
+            "normal_native_nan_mare": self.normal_native_nan_mare,
+            "normal_native_nan_mere": self.normal_native_nan_mere,
             "normal_mare_ratio": self.normal_mare_ratio,
             "normal_mere_ratio": self.normal_mere_ratio,
+            "normal_inf_failure_ratio": self.normal_inf_failure_ratio,
             "error_msg": self.error_msg,
             "output_results": [r.to_dict() for r in self.output_results],
         }
@@ -351,6 +364,79 @@ def _normal_failure_message(mare_ratio, mere_ratio):
     )
 
 
+@dataclass(frozen=True)
+class _NormalInfFailure:
+    index: int
+    ratio: float
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "index": self.index,
+            # JSON 不使用非标准 NaN/Infinity 数值，保留非有限比值的可读表示。
+            "ratio": self.ratio if math.isfinite(self.ratio) else str(self.ratio),
+            "ratio_limit": _NORMAL_MARE_RATIO_LIMIT,
+        }
+
+    def format_error(self) -> str:
+        return (
+            "正常值域同精度参考 Inf 逐点比对失败: "
+            f"index={self.index}, ratio={self.ratio!r} "
+            f"(要求 <= {_NORMAL_MARE_RATIO_LIMIT})"
+        )
+
+
+def _normal_inf_reference_failure(
+    candidate_error: torch.Tensor,
+    golden: torch.Tensor,
+    native_output: torch.Tensor,
+    mask: torch.Tensor,
+    target_dtype: torch.dtype,
+    ratio_floor: float,
+) -> Optional[_NormalInfFailure]:
+    """逐块检查 native 为 Inf 的正常域位置，单点误差比值不得超过 MARE 上限。
+
+    候选误差已使用饱和后的 N/G 计算且经 valid_mask 过滤。这里按相同输出 dtype
+    重建 G 的比较值，并将 native 的 ±Inf 替换为该 dtype 的带符号最大有限值。
+    每块只提取待检查位置，避免驻留完整的额外 FP64 参考和误差数组。
+    """
+    errors = candidate_error.reshape(-1)
+    selected = mask.reshape(-1)
+    maximum = float(torch.finfo(target_dtype).max)
+    denominator_floor = max(ratio_floor, torch.finfo(torch.float64).tiny)
+
+    def gather(tensor, indices):
+        indices = indices.to(tensor.device)
+        if tensor.is_contiguous():
+            return tensor.view(-1)[indices]
+        # 不对非连续的完整参考 reshape，以免为少量 Inf 点复制整个张量。
+        return tensor[torch.unravel_index(indices, tensor.shape)]
+
+    for start in range(0, errors.numel(), _MASKED_CHUNK):
+        block_mask = selected[start : start + _MASKED_CHUNK]
+        if not block_mask.any().item():
+            continue
+        indices = torch.nonzero(block_mask, as_tuple=False).flatten() + start
+        golden_block = (
+            gather(golden, indices).to(device="cpu", dtype=target_dtype).double()
+        )
+        # 原正常域 mask 已排除匹配的 N/G Inf；剩余单边 G Inf 按现有规则饱和。
+        golden_block = golden_block.clamp(min=-maximum, max=maximum)
+        native_block = gather(native_output, indices).to(
+            device="cpu", dtype=torch.float64
+        )
+        saturated_native = native_block.sign() * maximum
+        reference_error = (saturated_native - golden_block).abs_()
+        reference_error.div_(golden_block.abs() + _RELATIVE_ERROR_EPSILON)
+        reference_error.clamp_min_(denominator_floor)
+        ratios = errors[start : start + _MASKED_CHUNK][block_mask] / reference_error
+        failed = ~(torch.isfinite(ratios) & (ratios <= _NORMAL_MARE_RATIO_LIMIT))
+        if failed.any().item():
+            position = int(torch.nonzero(failed, as_tuple=False)[0, 0])
+            index = int(indices[position])
+            return _NormalInfFailure(index=index, ratio=float(ratios[position]))
+    return None
+
+
 def _compare_single_tensor(
     output: torch.Tensor,
     golden: torch.Tensor,
@@ -365,6 +451,8 @@ def _compare_single_tensor(
     2. 最大相对误差（MARE）= max(|actual - golden| / (|golden| + 1e-7))
     3. 整体 MERE < threshold 且 MARE < 10 * threshold 时直接通过。
        否则有 native 时，正常值域兜底按比值阈值判定：MARE_ratio <= 5 且 MERE_ratio <= 1.5；
+       native NaN 仅从 native 统计中排除；无有限 native 点时只检查候选 MERE/MARE 绝对阈值；
+       native Inf 不纳入两侧统计，按输出 dtype 饱和后逐点要求误差比值不超过 5；
        分母以对应 dtype 的 small_value_threshold 夹底。
        无 native 时保留候选与 golden 的原两方比较策略。
 
@@ -627,7 +715,7 @@ def _compare_single_tensor(
     # abs 就地写在减法的临时上：减法结果没有别的引用，省一份全量 fp64
     diff = (output_fp64 - golden_truncated).abs_()
     golden_abs = torch.abs(golden_truncated)
-    denominator = golden_abs + 1e-7  # 防止除0
+    denominator = golden_abs + _RELATIVE_ERROR_EPSILON  # 防止除0
 
     relative_error = diff / denominator
     del denominator  # 只用于这一次除法；巨型 case 上留着它就是 8 B/元素的净损耗
@@ -688,7 +776,7 @@ def _compare_single_tensor(
     # ============================================================
     # 原则：相对误差是主要判定标准，如果整体相对误差达标，直接通过
     # 小值域/相消判定只是为了处理"相对误差可能不合理"的特殊情况
-    mare_threshold = 10 * threshold
+    mare_threshold = _MARE_THRESHOLD_MULTIPLIER * threshold
 
     # 整体相对误差就是上面算过的 mere/mare（同一组有效位置、同一次归约），换个名字是为了
     # 和下面按值域细分的显示用 MERE/MARE 区分开
@@ -746,12 +834,16 @@ def _compare_single_tensor(
     # 小值域同精度参考错误计数
     # 重要：native 和 NPU 的比较基准必须一致，都使用 golden_truncated（FP64 → target_dtype → FP64）
     # 这样才能公平比较两者在相同精度限制下与理论真值的误差差异
+    native_finite_mask = native_inf_mask = None
     if native_output is not None:
         # F088: native_output 应在 CPU 上但调用方契约不强制；防御性 device→host +
         # fp64 单次转换（等价于旧的 .cpu() 再 .double()，数值不变），
         # 避免 NPU 上的 .double() 失败或与 golden_truncated 跨设备运算，
         # 同时消除一份原生 dtype 的全量 host 临时副本。
         cpu_output_fp64 = native_output.to(device="cpu", dtype=torch.float64)
+        # 保留两套统计所需的掩码，避免继续持有完整的 FP64 native 副本。
+        native_finite_mask = torch.isfinite(cpu_output_fp64)
+        native_inf_mask = torch.isinf(cpu_output_fp64)
         # 同精度差异也与截断后的 golden 比较，保持基准一致
         cpu_diff = (cpu_output_fp64 - golden_truncated).abs_()
     else:
@@ -759,7 +851,6 @@ def _compare_single_tensor(
         cpu_output_fp64 = golden.to(target_dtype).double()
         # 与截断后的 golden 比较（此时 cpu_output_fp64 == golden_truncated，diff = 0）
         cpu_diff = (cpu_output_fp64 - golden_truncated).abs_()
-    # 两个分支都只拿 cpu_output_fp64 算 cpu_diff；golden_truncated 也到此为止
     del cpu_output_fp64, golden_truncated
 
     # 同精度小值域错误计数: |golden| < threshold 且 |native_output - golden_truncated| > error
@@ -801,7 +892,7 @@ def _compare_single_tensor(
 
     # CPU 相对误差超标计数
     # 就地除：cpu_diff 之后不再被读，复用它的存储省一份全量 fp64
-    cpu_relative_error = cpu_diff.div_(golden_abs + 1e-7)
+    cpu_relative_error = cpu_diff.div_(golden_abs + _RELATIVE_ERROR_EPSILON)
     del cpu_diff, golden_abs
     cancel_cpu_error_mask = cancel_mask & (cpu_relative_error > mare_threshold)
     cancel_cpu_error_count = int(cancel_cpu_error_mask.sum())
@@ -816,76 +907,129 @@ def _compare_single_tensor(
     else:
         cancel_passed = True
 
-    # === 正常值域判定：先检查候选误差，未达标再做同精度兜底 ===
+    # === 正常值域判定：依次检查 native 有限点、NaN 点和 Inf 点 ===
     normal_region_mask = ~small_value_mask & ~cancel_mask & valid_mask
     del small_value_mask, cancel_mask, valid_mask
-    # 复用已有误差数组和 mask 分块归约；候选达标时跳过 native 归约及比值计算。
-    normal_relative_error = _MaskedStats(relative_error, normal_region_mask)
-    normal_total_count = len(normal_relative_error)
-    normal_mare = normal_relative_error.max()
-    normal_mere = normal_relative_error.mean()
+    finite_region_mask = (
+        normal_region_mask & native_finite_mask
+        if native_finite_mask is not None
+        else normal_region_mask
+    )
+    normal_stats = _MaskedStats(relative_error, finite_region_mask)
+    normal_total_count = len(normal_stats)
+    normal_mare = normal_stats.max()
+    normal_mere = normal_stats.mean()
+    del normal_stats
     normal_mare_ratio = normal_mere_ratio = None
+    normal_native_nan_mare = normal_native_nan_mere = None
+    normal_inf_failure_site = None
     normal_error_msg = None
     failure_type = None
-    if native_output is not None and normal_total_count:
-        if normal_mere < threshold and normal_mare < mare_threshold:
-            normal_passed = True
-        else:
-            normal_native_error = _MaskedStats(cpu_relative_error, normal_region_mask)
-            native_mare = normal_native_error.max()
-            native_mere = normal_native_error.mean()
-            if not math.isfinite(native_mare) or not math.isfinite(native_mere):
-                # A nonfinite reference cannot serve as an infinitely loose baseline.
-                normal_passed = False
-                failure_type = FAILURE_TYPE_REFERENCE_INVALID
-                normal_error_msg = (
-                    "正常值域同精度参考失效: native MARE/MERE 含 NaN/Inf "
-                    f"(MARE={native_mare}, MERE={native_mere})，无法进行三方比对"
-                )
-            else:
-                # Tighten only the ratio floor for a stricter effective threshold;
-                # retain the dtype threshold for small-value region partitioning.
-                ratio_floor = small_value_threshold
-                default_threshold = get_threshold(dtype)
-                if 0 < threshold < default_threshold:
-                    ratio_floor *= threshold / default_threshold
-                normal_mare_ratio = _normal_error_ratio(
-                    normal_mare, native_mare, ratio_floor
-                )
-                normal_mere_ratio = _normal_error_ratio(
-                    normal_mere, native_mere, ratio_floor
-                )
-                normal_passed = _normal_ratio_passed(
-                    normal_mare_ratio, _NORMAL_MARE_RATIO_LIMIT
-                ) and _normal_ratio_passed(normal_mere_ratio, _NORMAL_MERE_RATIO_LIMIT)
-                if not normal_passed:
-                    normal_error_msg = _normal_failure_message(
-                        normal_mare_ratio, normal_mere_ratio
-                    )
-    else:
-        # 无 native 时沿用候选与 golden 的原两方比较严格判定。
+    ratio_floor = small_value_threshold
+    default_threshold = get_threshold(dtype)
+    if 0 < threshold < default_threshold:
+        ratio_floor *= threshold / default_threshold
+    if normal_total_count == 0:
+        # 有限点为空，只跳过此阶段。
+        normal_passed = True
+    elif native_finite_mask is None:
+        # 无 native 时沿用候选与 golden 的原两方比较判定。
         normal_passed = normal_mare <= mare_threshold
-    del cpu_relative_error  # 正常域判定后立即释放；归约仅保留标量统计
+    elif normal_mere < threshold and normal_mare < mare_threshold:
+        # 只跳过有限点的比值，仍需检查 NaN 和 Inf。
+        normal_passed = True
+    else:
+        native_stats = _MaskedStats(cpu_relative_error, finite_region_mask)
+        native_mare = native_stats.max()
+        native_mere = native_stats.mean()
+        del native_stats
+        if not math.isfinite(native_mare) or not math.isfinite(native_mere):
+            # Finite reference values can still overflow the error statistics.
+            normal_passed = False
+            failure_type = FAILURE_TYPE_REFERENCE_INVALID
+            normal_error_msg = (
+                "正常值域同精度参考失效: native MARE/MERE 含 NaN/Inf "
+                f"(MARE={native_mare}, MERE={native_mere})，无法进行三方比对"
+            )
+        else:
+            normal_mare_ratio = _normal_error_ratio(
+                normal_mare, native_mare, ratio_floor
+            )
+            normal_mere_ratio = _normal_error_ratio(
+                normal_mere, native_mere, ratio_floor
+            )
+            normal_passed = _normal_ratio_passed(
+                normal_mare_ratio, _NORMAL_MARE_RATIO_LIMIT
+            ) and _normal_ratio_passed(normal_mere_ratio, _NORMAL_MERE_RATIO_LIMIT)
+            if not normal_passed:
+                normal_error_msg = _normal_failure_message(
+                    normal_mare_ratio, normal_mere_ratio
+                )
+    del finite_region_mask, cpu_relative_error
+
+    normal_nan_failed = False
+    if normal_passed and native_finite_mask is not None:
+        native_nan_mask = normal_region_mask & ~(native_finite_mask | native_inf_mask)
+        if native_nan_mask.any().item():
+            nan_stats = _MaskedStats(relative_error, native_nan_mask)
+            normal_native_nan_mare = nan_stats.max()
+            normal_native_nan_mere = nan_stats.mean()
+            normal_passed = (
+                normal_native_nan_mere < threshold
+                and normal_native_nan_mare < mare_threshold
+            )
+            if not normal_passed:
+                normal_nan_failed = True
+                normal_error_msg = (
+                    "正常值域两方比对失败 (native NaN): "
+                    f"MARE={normal_native_nan_mare:.6g} (要求 < {mare_threshold:.6g}), "
+                    f"MERE={normal_native_nan_mere:.6g} (要求 < {threshold:.6g})"
+                )
+        del native_nan_mask
+    del native_finite_mask
+
+    if normal_passed and native_inf_mask is not None:
+        native_inf_mask &= normal_region_mask
+        if native_inf_mask.any().item():
+            point_failure = _normal_inf_reference_failure(
+                relative_error,
+                golden,
+                native_output,
+                native_inf_mask,
+                target_dtype,
+                ratio_floor,
+            )
+            normal_passed = point_failure is None
+            if point_failure is not None:
+                normal_inf_failure_site = point_failure.to_dict()
+                normal_error_msg = point_failure.format_error()
+    del native_inf_mask
 
     # 最终判定：三个值域各自兜底判定，全部通过才算通过。
     passed = normal_passed and small_value_passed and cancel_passed
 
     # 显示用 MERE/MARE
     del relative_error, normal_region_mask
-    if not normal_passed:
+    if normal_nan_failed:
+        display_mere = normal_native_nan_mere
+        display_mare = normal_native_nan_mare
+    elif not normal_passed:
         # 正常值域导致失败：显示排除小值域/相消后的 MERE/MARE
-        if len(normal_relative_error) > 0:
-            display_mere = normal_relative_error.mean()
-            display_mare = normal_relative_error.max()
+        if normal_total_count > 0:
+            display_mere = normal_mere
+            display_mare = normal_mare
         else:
             display_mere = overall_mere
             display_mare = overall_mare
     elif passed:
         # 全部通过：显示排除小值域/相消后的 MERE/MARE，
         # 避免 overall 值被小值域的巨大相对误差拉高，造成"MARE=0.9 却通过"的误解
-        if len(normal_relative_error) > 0:
-            display_mere = normal_relative_error.mean()
-            display_mare = normal_relative_error.max()
+        if normal_total_count > 0:
+            display_mere = normal_mere
+            display_mare = normal_mare
+        elif normal_native_nan_mere is not None:
+            display_mere = normal_native_nan_mere
+            display_mare = normal_native_nan_mare
         else:
             display_mere = 0.0
             display_mare = 0.0
@@ -917,8 +1061,12 @@ def _compare_single_tensor(
         normal_total_count=normal_total_count,
         normal_passed=normal_passed,
         normal_mare=normal_mare,
+        normal_mere=normal_mere,
+        normal_native_nan_mare=normal_native_nan_mare,
+        normal_native_nan_mere=normal_native_nan_mere,
         normal_mare_ratio=normal_mare_ratio,
         normal_mere_ratio=normal_mere_ratio,
+        normal_inf_failure_site=normal_inf_failure_site,
         error_msg=normal_error_msg,
         failure_type=failure_type,
     )
@@ -951,7 +1099,10 @@ def compare_tensors(
 
     通过条件:
         正常值域（有 native）: MERE < threshold 且 MARE < 10 * threshold 时通过，
-                             否则要求 MARE_ratio <= 5 且 MERE_ratio <= 1.5
+                             否则有有限 native 点时要求 MARE_ratio <= 5 且 MERE_ratio <= 1.5；
+                             两侧统计只用相同的有限 native 点，无有限点时跳过；
+                             native NaN 点单独按候选绝对 MERE/MARE 阈值判定；
+                             native Inf 从两侧统计排除，按输出 dtype 饱和后逐点误差比值须 <= 5
         正常值域（无 native）: 保留候选与 golden 的原两方比较严格判定
         小值域: ErrorCount_npu / max(ErrorCount_native, 1) ≤ 2
     """
@@ -1012,8 +1163,12 @@ def compare_tensors(
         normal_total_count = 0
         all_normal_passed = True
         normal_mare = 0.0
+        normal_mere = 0.0
+        normal_native_nan_mares = []
+        normal_native_nan_meres = []
         normal_mare_ratios = []
         normal_mere_ratios = []
+        normal_inf_failure_ratios = []
 
         # 记录每个输出的独立判定结果
         single_output_results: List[SingleOutputResult] = []
@@ -1097,10 +1252,14 @@ def compare_tensors(
                     "normal_total_count": result.normal_total_count,
                     "normal_passed": result.normal_passed,
                     "normal_mare": result.normal_mare,
+                    "normal_mere": result.normal_mere,
+                    "normal_native_nan_mare": result.normal_native_nan_mare,
+                    "normal_native_nan_mere": result.normal_native_nan_mere,
                     "normal_mare_ratio": result.normal_mare_ratio,
                     "normal_mere_ratio": result.normal_mere_ratio,
                     "normal_mare_ratio_limit": _NORMAL_MARE_RATIO_LIMIT,
                     "normal_mere_ratio_limit": _NORMAL_MERE_RATIO_LIMIT,
+                    "normal_inf_failure_site": result.normal_inf_failure_site,
                 },
             )
             single_output_results.append(single_result)
@@ -1128,6 +1287,14 @@ def compare_tensors(
             normal_total_count += result.normal_total_count
             all_normal_passed = all_normal_passed and result.normal_passed
             normal_mare = max(normal_mare, result.normal_mare)
+            normal_mere = max(normal_mere, result.normal_mere)
+            if result.normal_native_nan_mare is not None:
+                normal_native_nan_mares.append(result.normal_native_nan_mare)
+                normal_native_nan_meres.append(result.normal_native_nan_mere)
+            if result.normal_inf_failure_site is not None:
+                normal_inf_failure_ratios.append(
+                    result.normal_inf_failure_site["ratio"]
+                )
             if result.normal_mare_ratio is not None:
                 normal_mare_ratios.append(result.normal_mare_ratio)
             if result.normal_mere_ratio is not None:
@@ -1183,8 +1350,17 @@ def compare_tensors(
             normal_total_count=normal_total_count,
             normal_passed=all_normal_passed,
             normal_mare=normal_mare,
+            normal_mere=normal_mere,
+            normal_native_nan_mare=max(normal_native_nan_mares, default=None),
+            normal_native_nan_mere=max(normal_native_nan_meres, default=None),
             normal_mare_ratio=max(normal_mare_ratios, default=None),
             normal_mere_ratio=max(normal_mere_ratios, default=None),
+            # Compare serialized Inf numerically; NaN is unordered and only wins by default.
+            normal_inf_failure_ratio=max(
+                normal_inf_failure_ratios,
+                key=lambda ratio: -math.inf if ratio == "nan" else float(ratio),
+                default=None,
+            ),
             output_results=single_output_results,  # 新增：各输出独立结果
             failure_type=FAILURE_TYPE_REFERENCE_INVALID
             if invalid_reference is not None

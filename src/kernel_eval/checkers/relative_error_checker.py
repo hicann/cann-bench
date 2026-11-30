@@ -47,7 +47,11 @@ from ..base.result import (
     AccuracyResult,
     register_output_result,
 )
-from ..utils.compare import compare_tensors, SingleOutputResult
+from ..utils.compare import (
+    compare_tensors,
+    SingleOutputResult,
+    _MARE_THRESHOLD_MULTIPLIER,
+)
 
 
 @dataclass
@@ -56,6 +60,7 @@ class RelativeErrorOutputResult(OutputResult):
 
     通用字段 + metadata 扩展（threshold/mere/mare/max_diff/small_value_*/cancel_* 等）。
     """
+
     index: int
     name: str = ""
     dtype: str = ""
@@ -67,83 +72,101 @@ class RelativeErrorOutputResult(OutputResult):
 
     def to_dict(self) -> Dict[str, Any]:
         d = {
-            'index': self.index,
-            'name': self.name,
-            'dtype': self.dtype,
-            'passed': self.passed,
-            'error_msg': self.error_msg,
-            'mismatch_count': self.mismatch_count,
-            'total_count': self.total_count,
+            "index": self.index,
+            "name": self.name,
+            "dtype": self.dtype,
+            "passed": self.passed,
+            "error_msg": self.error_msg,
+            "mismatch_count": self.mismatch_count,
+            "total_count": self.total_count,
         }
         d.update(self.metadata)
         return d
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> 'RelativeErrorOutputResult':
+    def from_dict(cls, d: Dict[str, Any]) -> "RelativeErrorOutputResult":
         """从字典反序列化（to_dict 将 metadata 扁平化到顶层，需回收）"""
-        _KNOWN_KEYS = {'index', 'name', 'dtype', 'passed', 'error_msg', 'mismatch_count', 'total_count'}
+        _KNOWN_KEYS = {
+            "index",
+            "name",
+            "dtype",
+            "passed",
+            "error_msg",
+            "mismatch_count",
+            "total_count",
+        }
         metadata = {k: v for k, v in d.items() if k not in _KNOWN_KEYS}
         return cls(
-            index=d.get('index', 0),
-            name=d.get('name', ''),
-            dtype=d.get('dtype', ''),
-            passed=d.get('passed', True),
-            error_msg=d.get('error_msg', ''),
-            mismatch_count=d.get('mismatch_count', 0),
-            total_count=d.get('total_count', 0),
+            index=d.get("index", 0),
+            name=d.get("name", ""),
+            dtype=d.get("dtype", ""),
+            passed=d.get("passed", True),
+            error_msg=d.get("error_msg", ""),
+            mismatch_count=d.get("mismatch_count", 0),
+            total_count=d.get("total_count", 0),
             metadata=metadata,
         )
 
     def format_summary(self) -> str:
         """格式化摘要（相对误差标准特有展示逻辑）"""
         dtype_str = f"{self.dtype}[{self.name or self.index}]"
-        dtype_category = self.metadata.get('dtype_category', '')
+        dtype_category = self.metadata.get("dtype_category", "")
 
-        if dtype_category == 'int':
+        if dtype_category == "int":
             if self.passed:
                 return f"{dtype_str}: ✅ (exact match)"
             else:
                 ratio = self.mismatch_count / max(self.total_count, 1)
-                max_abs_diff = self.metadata.get('max_abs_diff', 0)
+                max_abs_diff = self.metadata.get("max_abs_diff", 0)
                 return f"{dtype_str}: ❌ mismatch={self.mismatch_count}/{self.total_count} ({ratio:.2%}), max_diff={max_abs_diff}"
         else:
-            mere = self.metadata.get('mere', 0)
-            mare = self.metadata.get('mare', 0)
-            threshold = self.metadata.get('threshold', 0.0)
+            mere = self.metadata.get("mere", 0)
+            mare = self.metadata.get("mare", 0)
+            threshold = self.metadata.get("threshold", 0.0)
             if self.passed:
                 # 智能格式：小数值用科学计数法，大数值用定点
-                mere_str = f"{mere:.6e}" if mere != 0 and mere < 0.001 else f"{mere:.6f}"
-                mare_str = f"{mare:.6e}" if mare != 0 and mare < 0.001 else f"{mare:.6f}"
+                mere_str = (
+                    f"{mere:.6e}" if mere != 0 and mere < 0.001 else f"{mere:.6f}"
+                )
+                mare_str = (
+                    f"{mare:.6e}" if mare != 0 and mare < 0.001 else f"{mare:.6f}"
+                )
                 base = f"{dtype_str}: ✅ MERE={mere_str}, MARE={mare_str}"
                 # 小值域/相消有 NPU 错误但兜底判定通过时，追加对比信息
                 # 让用户理解"为什么 MARE 很低却存在大量小值域误差"
-                sv_err = self.metadata.get('small_value_error_count', 0)
-                sv_cpu_err = self.metadata.get('small_value_cpu_error_count', 0)
-                sv_total = self.metadata.get('small_value_total_count', 0)
-                cancel_err = self.metadata.get('cancel_error_count', 0)
-                cancel_cpu_err = self.metadata.get('cancel_cpu_error_count', 0)
-                cancel_total = self.metadata.get('cancel_total_count', 0)
+                sv_err = self.metadata.get("small_value_error_count", 0)
+                sv_cpu_err = self.metadata.get("small_value_cpu_error_count", 0)
+                sv_total = self.metadata.get("small_value_total_count", 0)
+                cancel_err = self.metadata.get("cancel_error_count", 0)
+                cancel_cpu_err = self.metadata.get("cancel_cpu_error_count", 0)
+                cancel_total = self.metadata.get("cancel_total_count", 0)
                 # 有 NPU 错误才显示（全部精确匹配时不显示，避免噪声）
                 if sv_err > 0 or cancel_err > 0:
                     sv_ratio = f"{sv_err}/{sv_cpu_err}" if sv_total > 0 else "0"
-                    cancel_ratio = f"{cancel_err}/{cancel_cpu_err}" if cancel_total > 0 else "0"
+                    cancel_ratio = (
+                        f"{cancel_err}/{cancel_cpu_err}" if cancel_total > 0 else "0"
+                    )
                     base += f", 小值域NPU/CPU错误={sv_ratio}(总{sv_total}), 相消NPU/CPU错误={cancel_ratio}(总{cancel_total})"
                 return base
             else:
-                mare_threshold = 10 * threshold
-                mere_str = f"{mere:.6e}" if mere != 0 and mere < 0.001 else f"{mere:.6f}"
-                mare_str = f"{mare:.6e}" if mare != 0 and mare < 0.001 else f"{mare:.6f}"
+                mare_threshold = _MARE_THRESHOLD_MULTIPLIER * threshold
+                mere_str = (
+                    f"{mere:.6e}" if mere != 0 and mere < 0.001 else f"{mere:.6f}"
+                )
+                mare_str = (
+                    f"{mare:.6e}" if mare != 0 and mare < 0.001 else f"{mare:.6f}"
+                )
                 base_msg = f"{dtype_str}: ❌ MERE={mere_str}, MARE={mare_str} (threshold={threshold:.6e}, mare_threshold={mare_threshold:.6e})"
                 # 失败时也展示小值域/相消兜底判定信息
                 # 当相对误差超标且兜底判定也未通过时，只显示 MERE/MARE 会遗漏关键失败原因
-                sv_passed = self.metadata.get('small_value_passed', True)
-                cancel_passed = self.metadata.get('cancel_passed', True)
-                sv_err = self.metadata.get('small_value_error_count', 0)
-                sv_cpu_err = self.metadata.get('small_value_cpu_error_count', 0)
-                sv_total = self.metadata.get('small_value_total_count', 0)
-                cancel_err = self.metadata.get('cancel_error_count', 0)
-                cancel_cpu_err = self.metadata.get('cancel_cpu_error_count', 0)
-                cancel_total = self.metadata.get('cancel_total_count', 0)
+                sv_passed = self.metadata.get("small_value_passed", True)
+                cancel_passed = self.metadata.get("cancel_passed", True)
+                sv_err = self.metadata.get("small_value_error_count", 0)
+                sv_cpu_err = self.metadata.get("small_value_cpu_error_count", 0)
+                sv_total = self.metadata.get("small_value_total_count", 0)
+                cancel_err = self.metadata.get("cancel_error_count", 0)
+                cancel_cpu_err = self.metadata.get("cancel_cpu_error_count", 0)
+                cancel_total = self.metadata.get("cancel_total_count", 0)
                 # 小值域兜底未通过时追加信息
                 if not sv_passed and sv_total > 0:
                     base_msg += f", 小值域兜底❌(NPU/CPU错误={sv_err}/{sv_cpu_err}, 总={sv_total})"
@@ -170,7 +193,9 @@ def _convert_to_output_result(sr: SingleOutputResult) -> RelativeErrorOutputResu
     )
 
 
-def _classify_compare_failure(error_msg: Optional[str], output_results: List[RelativeErrorOutputResult]) -> str:
+def _classify_compare_failure(
+    error_msg: Optional[str], output_results: List[RelativeErrorOutputResult]
+) -> str:
     messages = [error_msg or ""]
     for output in output_results:
         messages.append(output.error_msg or "")
@@ -234,45 +259,56 @@ class RelativeErrorChecker(CorrectnessChecker):
         )
 
         # 转换 SingleOutputResult → RelativeErrorOutputResult
-        output_results = [_convert_to_output_result(sr) for sr in compare_result.output_results]
+        output_results = [
+            _convert_to_output_result(sr) for sr in compare_result.output_results
+        ]
 
         # compare_tensors 异常路径时 output_results 为空列表，
         # 创建一个 fallback 结果，避免 eval JSON 中 output_results=[] 且丢失逐输出细节
         if not output_results and compare_result.error_msg:
-            output_results.append(RelativeErrorOutputResult(
-                index=0, dtype=dtype, passed=False,
-                error_msg=compare_result.error_msg,
-                metadata={'failure_type': FAILURE_TYPE_COMPILE_RUNTIME_ERROR},
-            ))
+            output_results.append(
+                RelativeErrorOutputResult(
+                    index=0,
+                    dtype=dtype,
+                    passed=False,
+                    error_msg=compare_result.error_msg,
+                    metadata={"failure_type": FAILURE_TYPE_COMPILE_RUNTIME_ERROR},
+                )
+            )
 
         failure_type = None
         if not compare_result.passed:
-            failure_type = _classify_compare_failure(compare_result.error_msg, output_results)
+            failure_type = _classify_compare_failure(
+                compare_result.error_msg, output_results
+            )
 
         # 聚合指标存入 metadata
         metadata = {
-            'checker_name': 'relative_error',
-            'mere': compare_result.mere,
-            'mare': compare_result.mare,
-            'max_diff': compare_result.max_diff,
-            'mean_diff': compare_result.mean_diff,
-            'mismatch_count': compare_result.mismatch_count,
-            'total_count': compare_result.total_count,
-            'mismatch_ratio': compare_result.mismatch_ratio,
-            'small_value_error_count': compare_result.small_value_error_count,
-            'small_value_cpu_error_count': compare_result.small_value_cpu_error_count,
-            'small_value_total_count': compare_result.small_value_total_count,
-            'cancel_error_count': compare_result.cancel_error_count,
-            'cancel_cpu_error_count': compare_result.cancel_cpu_error_count,
-            'cancel_total_count': compare_result.cancel_total_count,
-            'small_value_passed': compare_result.small_value_passed,
-            'cancel_passed': compare_result.cancel_passed,
-            'normal_total_count': compare_result.normal_total_count,
-            'normal_passed': compare_result.normal_passed,
-            'normal_mare': compare_result.normal_mare,
-            'normal_mare_ratio': compare_result.normal_mare_ratio,
-            'normal_mere_ratio': compare_result.normal_mere_ratio,
-            'failure_type': failure_type,
+            "checker_name": "relative_error",
+            "mere": compare_result.mere,
+            "mare": compare_result.mare,
+            "max_diff": compare_result.max_diff,
+            "mean_diff": compare_result.mean_diff,
+            "mismatch_count": compare_result.mismatch_count,
+            "total_count": compare_result.total_count,
+            "mismatch_ratio": compare_result.mismatch_ratio,
+            "small_value_error_count": compare_result.small_value_error_count,
+            "small_value_cpu_error_count": compare_result.small_value_cpu_error_count,
+            "small_value_total_count": compare_result.small_value_total_count,
+            "cancel_error_count": compare_result.cancel_error_count,
+            "cancel_cpu_error_count": compare_result.cancel_cpu_error_count,
+            "cancel_total_count": compare_result.cancel_total_count,
+            "small_value_passed": compare_result.small_value_passed,
+            "cancel_passed": compare_result.cancel_passed,
+            "normal_total_count": compare_result.normal_total_count,
+            "normal_passed": compare_result.normal_passed,
+            "normal_mare": compare_result.normal_mare,
+            "normal_native_nan_mare": compare_result.normal_native_nan_mare,
+            "normal_native_nan_mere": compare_result.normal_native_nan_mere,
+            "normal_mare_ratio": compare_result.normal_mare_ratio,
+            "normal_mere_ratio": compare_result.normal_mere_ratio,
+            "normal_inf_failure_ratio": compare_result.normal_inf_failure_ratio,
+            "failure_type": failure_type,
         }
 
         return AccuracyResult(
@@ -284,5 +320,5 @@ class RelativeErrorChecker(CorrectnessChecker):
         )
 
 
-register_output_result('relative_error', RelativeErrorOutputResult)
-register_output_result('cann_default', RelativeErrorOutputResult)  # 兼容旧名
+register_output_result("relative_error", RelativeErrorOutputResult)
+register_output_result("cann_default", RelativeErrorOutputResult)  # 兼容旧名
