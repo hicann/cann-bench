@@ -74,11 +74,13 @@ python -m cannbench run example.operator.relu --suite examples --source-dir task
 
 如果提交目录里没有 `solution.py`，`plan` 阶段会报任务配置错误，退出码是 `2`，不会生成报告。如果 `solution.py` 存在但导入时抛出异常，命令行返回退出码 `1`，并在 `example_result.json` 里通过 `error.stage`、`error.type` 和 `error.message` 记录原因。当前示例会把导入失败阶段写成 `candidate_import`，此时 `correct` 和 `complete` 都为 `false`，`score` 为 `null`。
 
-运行本地测试时，建议显式带上模块搜索路径，避免测试子进程找不到 `cannbench` 模块：
+运行本地测试时，建议使用仓库提供的测试入口。它会设置 `PYTHONPATH`，避免测试子进程找不到 `cannbench` 模块：
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests
+bash scripts/run_test.sh ut
 ```
+
+也可以直接运行 `PYTHONPATH=src python -m unittest discover -s tests`。
 
 ## 三、目录导航
 
@@ -93,6 +95,7 @@ PYTHONPATH=src python -m unittest discover -s tests
 | `docs/spec/task_package.md` | 任务包和题集的字段说明 | 评测框架维护者 |
 | `docs/guide/adding_tasks.md` | 新增赛题的分步指南 | 评测框架维护者 |
 | `docs/guide/model_optimization.md` | 整网模型优化任务的接入指南 | 评测框架维护者 |
+| `scripts/` | 本地测试入口，统一设置 `PYTHONPATH` 并运行 skeleton 单元测试 | 评测框架维护者 |
 | `tests/` | 本地测试，当前覆盖两个示例和候选导入失败 | 任务开发者、评测框架维护者 |
 | `.gitcode/workflows/` | 普通处理器冒烟测试工作流 | 评测框架维护者 |
 | `docs/design/skeleton/adapter_boundary.md` | 适配器和评测框架之间的边界、字段、阶段、结果、失败分类和版本规则 | 评测框架维护者 |
@@ -308,7 +311,7 @@ PYTHONPATH=src python -m cannbench tasks --suite examples
 PYTHONPATH=src python -m cannbench show <任务编号>
 PYTHONPATH=src python -m cannbench plan <任务编号> --source-dir <提交目录> --reports-dir <新报告目录>
 PYTHONPATH=src python -m cannbench run <任务编号> --source-dir <提交目录> --reports-dir <新报告目录>
-PYTHONPATH=src python -m unittest discover -s tests
+bash scripts/run_test.sh ut
 ```
 
 PowerShell 中把 `PYTHONPATH=src python ...` 换成 `$env:PYTHONPATH='src'; python ...`，其余参数不变。
@@ -434,7 +437,7 @@ PowerShell 中把 `PYTHONPATH=src python ...` 换成 `$env:PYTHONPATH='src'; pyt
 3. 先实现任务内部逻辑，包括构建、运行、正确性判断、性能测量、诊断报告匹配、补丁应用和证据生成。
 4. 用 `python -m cannbench validate --schema` 检查任务和题集结构，用 `suites` 和 `tasks` 查看成员，用 `show` 查看任务声明，用 `plan` 查看内部评测命令，再用 `run` 执行。
 5. 需要报告时使用新的报告目录，不要复用旧目录。
-6. 需要运行测试时使用 `PYTHONPATH=src python -m unittest discover -s tests`。PowerShell 中把 `PYTHONPATH=src python ...` 换成 `$env:PYTHONPATH='src'; python ...`。
+6. 需要运行测试时使用 `bash scripts/run_test.sh ut`。在 PowerShell 中可以直接运行 `$env:PYTHONPATH='src'; python -m unittest discover -s tests`，或者使用 Git Bash 执行脚本。
 7. 如果某个能力还没有实现，返回未实现状态并标记不可计分，不要返回成功或零分。
 8. 新增字段时，同时更新任务包、适配器输入输出、任务结果、尝试记录、迁移说明、`schemas/*.json`、[适配器边界](docs/design/skeleton/adapter_boundary.md)、[契约归属与分层](docs/design/skeleton/contract_ownership.md) 和本 README。
 9. 合入 master 前，按 master 的字段和流程做一次合并演练，确认没有两套结果含义。
