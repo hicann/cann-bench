@@ -20,6 +20,24 @@ def load(rel):
     return m
 
 
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
+def test_indexer_native_output_dtypes(dtype):
+    m = load("level5/sparse_lightning_indexer_grad_kl_loss_enhance")
+    gen = torch.Generator().manual_seed(283)
+    inputs = tuple(
+        torch.randn(shape, generator=gen).to(dtype)
+        for shape in ((3, 2, 8), (5, 1, 8), (3, 2, 8), (5, 1, 8), (3, 2))
+    )
+    indices = torch.tensor([[[0, 1, 3]], [[0, 2, 4]], [[1, 2, 4]]], dtype=torch.int32)
+    reference = m.sparse_lightning_indexer_grad_kl_loss_enhance
+    native = reference(*inputs, indices, sparse_mode=0)
+    fp32 = reference(*(x.float() for x in inputs), indices, sparse_mode=0)
+    expected = tuple(grad.to(dtype) for grad in fp32[:3]) + (fp32[3],)
+    assert [out.dtype for out in native] == [dtype, dtype, dtype, torch.float32]
+    for actual, wanted in zip(native, expected, strict=True):
+        torch.testing.assert_close(actual, wanted, rtol=0, atol=0)
+
+
 @pytest.mark.parametrize("repeated", [False, True])
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
 def test_indexer_key_gradient_matches_independent_gather_autograd(repeated, dtype):

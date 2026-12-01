@@ -157,7 +157,7 @@ cann_bench.sparse_lightning_indexer_grad_kl_loss_enhance(
 
 ## 5. 标准 Golden 代码
 
-标准 Golden 参考实现位于同目录 `golden.py` 的 `sparse_lightning_indexer_grad_kl_loss_enhance` 函数。CPU 同精度参考先保留 fp16/bf16 输入量化值，再升为 fp32 进行矩阵、softmax、loss 和解析反向计算；不使用 CPU 原生半精度算术。TND 按实际段处理，query 分块限制工作内存。框架传入 fp64 输入时使用真正的 fp64 oracle。Golden 的参考输出保留计算精度，选手接口的前三个梯度输出仍按任务 dtype 返回，loss 为 fp32。
+标准 Golden 参考实现位于同目录 `golden.py` 的 `sparse_lightning_indexer_grad_kl_loss_enhance` 函数。CPU 同精度参考将 fp16/bf16 输入升为 fp32 进行矩阵、softmax、loss 和解析反向计算，返回时将三个梯度转回各自输入的 dtype，loss 保持 fp32。TND 按实际段处理，query 分块限制工作内存。框架传入 fp64 输入时，oracle 的计算和输出均保留 fp64。
 
 MERE/MARE 比较时，先将 oracle 截断到各实际输出 dtype，再将两侧升为 fp32 计算误差，保留上述阈值；不会通过放宽容差处理成本问题。
 
@@ -655,7 +655,7 @@ def sparse_lightning_indexer_grad_kl_loss_enhance(
     sparse_block_size: int = 1,
 ):
     del softmax_max, softmax_sum, query_rope, key_rope, deterministic, sparse_block_size
-    return sparse_lightning_kl_grad(
+    dqi, dki, dw, loss = sparse_lightning_kl_grad(
         query,
         key,
         query_index,
@@ -668,6 +668,9 @@ def sparse_lightning_indexer_grad_kl_loss_enhance(
         actual_seq_lengths_key=actual_seq_lengths_key,
         sparse_mode=sparse_mode,
     )
+    if query.dtype == torch.float64:
+        return dqi, dki, dw, loss
+    return dqi.to(query_index.dtype), dki.to(key_index.dtype), dw.to(weights.dtype), loss
 
 
 def _prefix_or_lengths(value, total):

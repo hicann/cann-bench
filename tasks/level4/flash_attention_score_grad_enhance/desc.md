@@ -149,7 +149,7 @@ cann_bench.flash_attention_score_grad_enhance(
 - mode 0 的非空 `atten_mask` 以非零表示屏蔽；mode 2/3/4 保留候选侧的压缩 mask，不将其当作每段 `[Sq,Sk]` 的逻辑表。未传 mask 时，预处理为这些稀疏模式生成固定 `[2048,2048]` uint8 因果压缩模板；CPU 分块参考按各段长度及 sparse/pre/next 属性重建逻辑可见性，序列超过 2048 时也不扩展候选输入。二维逻辑 mask/PSE 使用其末尾 `[Sq,Sk]` 区域，四维逻辑 mask/PSE 使用对应 batch 与尾部区域，可对 head 广播。sink 列的 PSE 为零、不会被普通序列 mask 屏蔽。
 - 被屏蔽的 score 替换为 `-40000.0` 后做稳定 softmax；屏蔽位置对 Q/K 的导数为零。计分用例保留单 token 边界，但不会把整例设计成全部 Q/K 梯度为零的单 token/identity attention。
 - Rope 仅拼接参与 score，不改变主 Q/K 的输入和输出 shape。返回的 `dq/dk/dv` 与原始 `query/key/value` shape 一致，sink K/V 梯度累加来自所有段的贡献。
-- CPU 标准答案采用分块解析反向，限制临时 score/probability 存储；保留 FP64 真值，以独立检查 FP32 累加与相消误差。同精度参考从原始 FP16/BF16 量化输入提升到 FP32 计算，比较仍使用原输出 dtype 对 golden 截断与原 dtype 阈值。
+- CPU 标准答案采用分块解析反向，限制临时 score/probability 存储；保留 FP64 真值，以独立检查 FP32 累加与相消误差。同精度参考将 FP16/BF16 输入提升到 FP32 计算，最后将 `dq/dk/dv` 转回各自对应输入的 dtype。
 
 ## 4. 精度要求
 
@@ -542,15 +542,17 @@ def flash_attention_score_grad_enhance(
         next_tokens=next_tokens,
         sink_num=sink_num,
     )
-    # ST only asserts dq/dk/dv; the current Python wrapper exposes those three.
-    return grads[:3]
+    dq, dk, dv = grads[:3]
+    if _BENCH_PRECISION:
+        return dq.to(query.dtype), dk.to(key.dtype), dv.to(value.dtype)
+    return dq, dk, dv
 
 
 def flash_attention_score_grad_enhance_bench(*args, **kwargs):
     """同精度参考钩子（evaluator 的 b，见 cann_loader.get_bench_function）。
 
-    与 golden 同一实现、同一签名，但强制 float32 累加精度计算——即修复前
-    golden 的口径——作为"正确同精度实现应有的误差下限"，使小值域/相消/正常
+    与 golden 同一实现、同一签名，CPU 以 float32 累加，梯度按对应输入 dtype 返回。
+    作为"正确同精度实现应有的误差下限"，使小值域/相消/正常
     值域兜底的参考错误计数不再恒为 0（issue #311）。非对某颗硬件的复刻；
     更高内部精度的实现会 meet-or-exceed 此下限、照常通过。
     """

@@ -134,6 +134,19 @@ class TestGoldenDualPrecision:
         assert not torch.equal(dk_g.float(), dk_b)
         assert not torch.equal(dv_g.float(), dv_b)
 
+    @pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
+    def test_bench_gradients_match_input_dtype(self, golden_mod, dtype):
+        kw = {name: val.to(dtype) if isinstance(val, torch.Tensor) else val
+              for name, val in self._inputs().items()}
+        kw_f32 = {name: val.float() if isinstance(val, torch.Tensor) else val
+                  for name, val in kw.items()}
+        actual = golden_mod.flash_attention_score_grad_enhance_bench(**kw)
+        fp32_grads = golden_mod.flash_attention_score_grad_enhance_bench(**kw_f32)
+        for grad, reference in zip(actual, fp32_grads, strict=True):
+            torch.testing.assert_close(grad, reference.to(dtype), rtol=0, atol=0)
+        oracle = golden_mod.flash_attention_score_grad_enhance(**kw)
+        assert [grad.dtype for grad in oracle] == [torch.float64] * 3
+
     def test_bench_flag_resets_after_call(self, golden_mod):
         kw = self._inputs()
         golden_mod.flash_attention_score_grad_enhance_bench(**kw)

@@ -13,6 +13,10 @@
 - {op: StridedSlice, case: 18, action: xfail-perf, target: golden, reason: "shrink+小输出,物化走 DMA(非 AiCore),profiler 采不到"}
 - {op: StridedSlice, case: 19, action: xfail-perf, target: golden, reason: "shrink+小输出,物化走 DMA(非 AiCore),profiler 采不到"}
 
+# PreSmoke_A900:候选侧 profiler 在精度比对前报错。保留执行和报告，仅豁免缺少精度结果的断言。
+- {op: FlashAttentionScoreGradEnhance, case: all, action: xfail-accuracy, target: golden, reason: "Golden 候选计时窗口内 aclrtMemcpy/aclrtMemcpyAsync 次数超限"}
+- {op: SparseLightningIndexerGradKLLossEnhance, case: all, action: xfail-accuracy, target: golden, reason: "Golden 主体在 CPU 计算，profiler 未生成 kernel_details.csv"}
+
 # GRU:NPU 的 DynamicGRUV2 算子只支持 fp16(weight 需 DT_FLOAT16)。fp32(case 1/4)与
 # bfloat16(case 3/9/13/17)在 NPU 上 Unsupported_Operator(EZ3002)直接崩,无法作为候选评测
 # (任何真实 npu_gru 候选同样跑不了)。golden 本身正确(14 个 fp16 case q7 实测误差 ~5e-4 ≪ 0.05)。

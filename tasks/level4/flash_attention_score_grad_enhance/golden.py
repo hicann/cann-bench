@@ -366,15 +366,17 @@ def flash_attention_score_grad_enhance(
         next_tokens=next_tokens,
         sink_num=sink_num,
     )
-    # ST only asserts dq/dk/dv; the current Python wrapper exposes those three.
-    return grads[:3]
+    dq, dk, dv = grads[:3]
+    if _BENCH_PRECISION:
+        return dq.to(query.dtype), dk.to(key.dtype), dv.to(value.dtype)
+    return dq, dk, dv
 
 
 def flash_attention_score_grad_enhance_bench(*args, **kwargs):
     """同精度参考钩子（evaluator 的 b，见 cann_loader.get_bench_function）。
 
-    与 golden 同一实现、同一签名，但强制 float32 累加精度计算——即修复前
-    golden 的口径——作为"正确同精度实现应有的误差下限"，使小值域/相消/正常
+    与 golden 同一实现、同一签名，CPU 以 float32 累加，梯度按对应输入 dtype 返回。
+    作为"正确同精度实现应有的误差下限"，使小值域/相消/正常
     值域兜底的参考错误计数不再恒为 0（issue #311）。非对某颗硬件的复刻；
     更高内部精度的实现会 meet-or-exceed 此下限、照常通过。
     """

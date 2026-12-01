@@ -580,9 +580,9 @@
       "level": "L4",
       "path": "tasks/level4/flash_attention_score_grad_enhance",
       "files_sha256": {
-        "desc.md": "0d0b1bcc3e3e3bdd9678eec162abfd9defcf1425e19731120aa39a9ac0cbef27",
+        "desc.md": "50f1a208ae01ce68b37edcef8b05ab5ca355913d3139bcb8f6bea9ac11465886",
         "proto.yaml": "1aa5baf91a295842b8f021078fdf7ae5f2292dc0a522463c1586617afb25214a",
-        "golden.py": "f61b93caa6e004c0fc7356ab3a83405d5b1130baccacb1a8ef3ac5b6160c543d",
+        "golden.py": "49b3f8d87e08e5c1d0188659e13b5c0c81b822bfecd7eb7e223b955c343566de",
         "cases.yaml": "aba301a96038fc3003ec89fc3f700f268d372dec2f2df4462a4d0c09e60f27a5",
         "cases.csv": "7b4b645a18a73fad19163eb3cc3ac36062f55481aaefbcade1938cbb3cc58226"
       }
@@ -736,9 +736,9 @@
       "level": "L5",
       "path": "tasks/level5/sparse_lightning_indexer_grad_kl_loss_enhance",
       "files_sha256": {
-        "desc.md": "2b0fe7e1f1c774a495b034b00a33e7ed84cf78855e5bf2f2f43930272795f256",
+        "desc.md": "bc2d4592802018d4d4e50a9b2813272043eaeedb59c8890b21b29839fa171e6d",
         "proto.yaml": "456d945c958a6ce744836f70a122e19e7a25cc6dd05db8c0fa1edf87ce30eed2",
-        "golden.py": "fe4fa0caca843c13e7b940f571d463551b340a0c6ee1b611b2e28d0e1cf490f8",
+        "golden.py": "8a8fe5bd895db67487a853b63d2c41e2f91b4345b17fb357bd965598acd68456",
         "cases.yaml": "79ac417d625fd3dfd74660af8d5ac426f58f7a67fa181691f72c8a0c539845a2",
         "cases.csv": "9f8ee28fb0fe0061121d8b107a926325bde6c947387d07a01ee1b22ebe47c82e"
       }

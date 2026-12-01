@@ -499,7 +499,7 @@ def sparse_lightning_indexer_grad_kl_loss_enhance(
     sparse_block_size: int = 1,
 ):
     del softmax_max, softmax_sum, query_rope, key_rope, deterministic, sparse_block_size
-    return sparse_lightning_kl_grad(
+    dqi, dki, dw, loss = sparse_lightning_kl_grad(
         query,
         key,
         query_index,
@@ -512,6 +512,9 @@ def sparse_lightning_indexer_grad_kl_loss_enhance(
         actual_seq_lengths_key=actual_seq_lengths_key,
         sparse_mode=sparse_mode,
     )
+    if query.dtype == torch.float64:
+        return dqi, dki, dw, loss
+    return dqi.to(query_index.dtype), dki.to(key_index.dtype), dw.to(weights.dtype), loss
 
 
 def _prefix_or_lengths(value, total):
