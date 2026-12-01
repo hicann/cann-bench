@@ -150,14 +150,14 @@ cases:
 - operator: UnsortedSegmentSum
   case_id: 14
   input_shape:
-  - [3, 7, 11, 13, 1013]
-  - [3]
+  - [11, 7, 3, 13, 1013]
+  - [11]
   dtype: [bfloat16, int32]
-  attrs: {num_segments: 3}
+  attrs: {num_segments: 11}
   value_range:
-  - [0, 0]
-  - [0, 2]
-  note: "S-bfloat16-int32_ids-3M-质数非对齐-零值-5D | baseline_kernels: ZerosLike×1 + Cast×2 + Sort×1 + InplaceIndexAddWithSorted×1"
+  - [-1, 1]
+  - [0, 10]
+  note: "S-bfloat16-int32_ids-3M-质数非对齐-对称小值域-5D [re-ranged from all-zero] | baseline_kernels: ZerosLike×1 + Cast×2 + Sort×1 + InplaceIndexAddWithSorted×1"
 - operator: UnsortedSegmentSum
   case_id: 15
   input_shape:

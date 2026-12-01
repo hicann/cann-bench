@@ -155,17 +155,17 @@ cases:
   case_id: 5
   input_shape:
   - - 1
+    - 4
     - 1
-    - 1
-    - 8
-  - - 1
-    - 0
     - 8
   - - 1
     - 1
     - 8
   - - 1
-    - 1
+    - 4
+    - 8
+  - - 1
+    - 4
     - 1
   - - 1
   dtype:
@@ -188,7 +188,7 @@ cases:
     - -1
   - - -2
     - 2
-  note: core-shape-S-0.000MiB tiny-no-compressed-block
+  note: core-shape-S-0.000MiB tiny-window-only-all-padding-compressed
 - operator: CompressedSparseAttentionCore
   case_id: 6
   input_shape:
