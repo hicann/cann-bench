@@ -1,0 +1,59 @@
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software; you can redistribute it and/or modify it under
+# the terms and conditions of the CANN Open Software License Agreement
+# Version 2.0 (the "License").
+# You may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.huawei.com
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ----------------------------------------------------------------------------
+
+operator:
+  name: MatmulS8
+  category: Contraction
+  difficulty: L3
+  formula: |
+    y = x1 @ x2
+    x1: int8 [M, K]，x2: int8 [K, N]
+    y: int32 [M, N]（纯整数 GEMM，无 scale/dequant 后处理）
+  description: |
+    INT8 矩阵乘（s8@s8→s32，纯整数 GEMM，无 scale/dequant 后处理）：y[M,N] = A @ B。
+    x1 物理布局 [M,K]，x2 物理布局 [K,N]，即 y = x1 @ x2。
+    输入 int8，输出 y 为 int32：cube 整数累加（s32），精确无舍入。
+    对齐：K 保证 32 对齐（int8 cube fractal K0=32，比 fp16 的 16 更严），
+    N 保证 16 对齐（Cube N0 fractal）；M 任意（含质数/非对齐）。
+    端侧 kirin9030 聚焦 LLM Linear 层推理 shape（单核、L0A/L0B 32KB、L0C 64KB、
+    UB 128KB、无 L2、Cube MAC 16×8×16）。
+  shape_support: |
+    x1: [M, K] int8，2D
+    x2: [K, N] int8，2D
+    y:  [M, N] int32
+    M∈[16, 2048]（任意，含质数/非对齐值）
+    K∈[32, 2048]，step 32（K%32==0）
+    N∈[16, 2048]，step 16（N%16==0）
+    输入总元素（x1+x2）∈[512, 8388608]
+  precision_thresholds:
+    int8: 0.0   # atol=0, rtol=0：逐元素精确相等（整数运算无舍入）
+  attrs: []
+  inputs:
+  - name: x1
+    description: 左矩阵 A [M, K] int8
+    dtype:
+    - int8
+  - name: x2
+    description: 右矩阵 B [K, N] int8
+    dtype:
+    - int8
+  outputs:
+  - name: y
+    description: 矩阵乘结果 [M, N] int32（cube 整数累加，精确无舍入）
+    dtype:
+    - int32
+  schema: matmul_s8(Tensor x1, Tensor x2) -> Tensor y

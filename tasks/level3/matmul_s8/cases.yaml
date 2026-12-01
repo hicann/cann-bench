@@ -1,0 +1,247 @@
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software; you can redistribute it and/or modify it under
+# the terms and conditions of the CANN Open Software License Agreement
+# Version 2.0 (the "License").
+# You may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.huawei.com
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ----------------------------------------------------------------------------
+
+# 端侧 kirin9030 MatmulS8 用例（s8@s8→s32 纯整数 GEMM，无转置 NN）。
+# 覆盖 decode/prefill、对齐边界、M 质数/非对齐、方阵、极瘦/极宽。
+# K 必须 32 对齐（NZ fractal K0=32），N 必须 16 对齐（NZ fractal N0=16），M 任意。
+# value_range 逐输入给出：[x1, x2]，均为 int8 [-128, 127]。
+cases:
+- operator: MatmulS8
+  case_id: 1
+  input_shape:
+  - [16, 32]
+  - [32, 16]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-16x32x16-对齐-M下界-K下界-N下界 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 2
+  input_shape:
+  - [32, 32]
+  - [32, 32]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-32x32x32-对齐-方阵-最小完整fractal | baseline_待采集"
+- operator: MatmulS8
+  case_id: 3
+  input_shape:
+  - [64, 64]
+  - [64, 64]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-64x64x64-对齐-方阵-小规模 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 4
+  input_shape:
+  - [128, 128]
+  - [128, 128]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-128x128x128-对齐-方阵-中规模 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 5
+  input_shape:
+  - [256, 256]
+  - [256, 256]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-256x256x256-对齐-方阵-中规模 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 6
+  input_shape:
+  - [512, 512]
+  - [512, 512]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-512x512x512-对齐-方阵-大规模 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 7
+  input_shape:
+  - [1024, 1024]
+  - [1024, 1024]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-1024x1024x1024-对齐-方阵-大权重 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 8
+  input_shape:
+  - [2048, 2048]
+  - [2048, 2048]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-2048x2048x2048-对齐-方阵-M上界-K上界-N上界 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 9
+  input_shape:
+  - [16, 2048]
+  - [2048, 2048]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-16x2048x2048-对齐-极瘦-M下界-K上界-N上界 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 10
+  input_shape:
+  - [2048, 32]
+  - [32, 2048]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-2048x32x2048-对齐-短K高M-K下界-M上界-N上界 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 11
+  input_shape:
+  - [16, 32]
+  - [32, 2048]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-16x32x2048-对齐-极瘦-K下界-N上界 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 12
+  input_shape:
+  - [128, 1024]
+  - [1024, 1024]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-128x1024x1024-对齐-LLM-prefill-FFN | baseline_待采集"
+- operator: MatmulS8
+  case_id: 13
+  input_shape:
+  - [256, 2048]
+  - [2048, 1024]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-256x2048x1024-对齐-LLM-prefill-FFN-down | baseline_待采集"
+- operator: MatmulS8
+  case_id: 14
+  input_shape:
+  - [1024, 1024]
+  - [1024, 2048]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-1024x1024x2048-对齐-LLM-prefill-大N | baseline_待采集"
+- operator: MatmulS8
+  case_id: 15
+  input_shape:
+  - [2048, 1024]
+  - [1024, 512]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-2048x1024x512-对齐-M上界-LLM-prefill | baseline_待采集"
+- operator: MatmulS8
+  case_id: 16
+  input_shape:
+  - [17, 32]
+  - [32, 16]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-17x32x16-非对齐-M质数-尾块M | baseline_待采集"
+- operator: MatmulS8
+  case_id: 17
+  input_shape:
+  - [33, 64]
+  - [64, 32]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-33x64x32-非对齐-M质数-尾块M | baseline_待采集"
+- operator: MatmulS8
+  case_id: 18
+  input_shape:
+  - [127, 128]
+  - [128, 128]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-127x128x128-非对齐-M质数 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 19
+  input_shape:
+  - [257, 256]
+  - [256, 256]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-257x256x256-非对齐-M质数 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 20
+  input_shape:
+  - [511, 512]
+  - [512, 512]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "M-int8-511x512x512-非对齐-M质数 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 21
+  input_shape:
+  - [1009, 1024]
+  - [1024, 1024]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-1009x1024x1024-非对齐-M质数-大M | baseline_待采集"
+- operator: MatmulS8
+  case_id: 22
+  input_shape:
+  - [1023, 1024]
+  - [1024, 1024]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-1023x1024x1024-非对齐-M非2幂 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 23
+  input_shape:
+  - [2047, 2048]
+  - [2048, 2048]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-2047x2048x2048-非对齐-M上界-1-质数 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 24
+  input_shape:
+  - [256, 32]
+  - [32, 16]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "S-int8-256x32x16-对齐-短K窄N-LLM-decode-极窄输出 | baseline_待采集"
+- operator: MatmulS8
+  case_id: 25
+  input_shape:
+  - [512, 2048]
+  - [2048, 512]
+  dtype: [int8, int8]
+  attrs: {}
+  value_range: [[-128, 127], [-128, 127]]
+  note: "L-int8-512x2048x512-对齐-LLM-prefill-FFN-down-中M | baseline_待采集"

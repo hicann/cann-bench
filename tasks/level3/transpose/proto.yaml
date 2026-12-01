@@ -1,0 +1,41 @@
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+operator:
+  name: Transpose
+  category: LayoutTransform
+  difficulty: L3
+  formula: y[i0,...,in-1] = x[j0,...,jn-1], j[perm[k]] = i[k]
+  description: 对 tensor 的任意维度进行调换。Kirin 端侧规格：输入 2~4 维（不超过 4 维），dtype 仅支持 float16 / int16 / int8，纯数据搬运、输出位模式与输入逐位一致
+  shape_support: 输入 2~4 维；每一维 1~8192；perm 为 [0, ndim) 的排列且长度等于 ndim；dtype ∈ {float16, int16, int8}；总元素数 32768~33554432
+  precision_thresholds:
+    float16: 0.0
+    int16: 0.0
+    int8: 0.0
+  attrs:
+  - name: perm
+    type: int[]
+    description: 维度置换顺序，长度等于 x.ndim，是 [0, ndim) 的一个排列；y.shape[i] = x.shape[perm[i]]
+    required: true
+  inputs:
+  - name: x
+    description: 输入张量，2~4 维
+    dtype:
+    - float16
+    - int16
+    - int8
+  outputs:
+  - name: y
+    description: 输出张量，shape 为 x.shape 按 perm 重排；dtype 与输入一致（纯搬运，位模式不变）
+    dtype:
+    - float16
+    - int16
+    - int8
+  schema: transpose(Tensor x, int[] perm) -> Tensor y

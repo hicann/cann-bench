@@ -1,0 +1,43 @@
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+operator:
+  name: SpaceToDepth
+  category: LayoutTransform
+  difficulty: L2
+  formula: y[n, h*bs*C + w*C + c, h_out, w_out] = x[n, c, h_out*bs + h, w_out*bs + w]
+  description: 将 4D NCHW 张量的空间块（bs×bs）重排到通道维，[N,C,H,W] -> [N, C*bs^2, H/bs, W/bs]，通道排列为 DCR 序（与 ONNX SpaceToDepth 一致）
+  shape_support: 输入 4D NCHW；N∈[1,8]，C%8==0，H/W∈[16,480]，H、W 须被 block_size 整除，总元素数∈[2048, 117964800]
+  precision_thresholds:
+    float32: 1.0e-6
+    float16: 1.0e-3
+  attrs:
+  - name: block_size
+    type: int64
+    description: 空间块大小 bs，取值范围 [2,8]，必须整除 H 与 W
+    required: true
+  - name: data_format
+    type: str
+    default: NCHW
+    description: 数据布局，仅支持 "NCHW"
+    required: false
+  inputs:
+  - name: x
+    description: 输入张量 [N, C, H, W]
+    dtype:
+    - float32
+    - float16
+  outputs:
+  - name: y
+    description: 输出张量 [N, C*bs^2, H/bs, W/bs]，dtype 与输入一致（纯重排，位模式不变）
+    dtype:
+    - float32
+    - float16
+  schema: space_to_depth(Tensor x, int block_size, str data_format="NCHW") -> Tensor y

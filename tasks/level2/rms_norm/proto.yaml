@@ -1,0 +1,49 @@
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software; you can redistribute it and/or modify it under
+# the terms and conditions of the CANN Open Software License Agreement
+# Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS FILE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+operator:
+  name: RmsNorm
+  category: Normalization
+  difficulty: L2
+  formula: |
+    y = x / sqrt(mean(x^2) + eps) * gamma
+  description: 计算 RMS (均方根) 归一化；fp16 输入时内部以 fp32 累加避免上溢；端侧 kirin9030 聚焦 2-4D 推理 shape
+  shape_support: |
+    x (input): (..., D) - 2-4D，前导维度乘积 S∈[1,65536]，最后一维为归一化维度 D∈[2,8192]
+    gamma (weight): (D,) - 缩放参数，shape 为输入最后一维大小
+    总元素数∈[2, 2^23]
+  precision_thresholds:
+    float16: 9.765625e-4   # 2^-10
+    float32: 1.220703125e-4 # 2^-13
+  attrs:
+  - name: epsilon
+    type: float
+    default: 1.0e-6
+    description: 数值稳定性参数，范围 [1e-12, 1]
+    required: false
+  inputs:
+  - name: x
+    description: 输入张量 (..., D)，最后一维为归一化维度
+    dtype:
+    - float16
+    - float32
+  - name: gamma
+    description: 缩放参数，shape 为输入最后一维大小，dtype 与 x 一致
+    dtype:
+    - float16
+    - float32
+  outputs:
+  - name: y
+    description: RMS 归一化后的张量，与输入 shape 和 dtype 相同
+    dtype:
+    - float16
+    - float32
+  schema: rms_norm(Tensor x, Tensor gamma, float epsilon=1e-6) -> Tensor y

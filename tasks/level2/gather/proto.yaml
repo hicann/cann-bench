@@ -1,0 +1,61 @@
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software; you can redistribute it and/or modify it under
+# the terms and conditions of the CANN Open Software License Agreement
+# Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS FILE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+operator:
+  name: Gather
+  category: IndexGather
+  difficulty: L2
+  formula: |
+    沿 axis=dim 按 index 逐元素取值（PyTorch torch.gather 语义）。
+    output[i_0, ..., i_{n-1}] = x[i_0, ..., i_{dim-1}, index[i_0, ..., i_{n-1}], i_{dim+1}, ..., i_{n-1}]
+  description: |
+    按 PyTorch torch.gather 语义，从输入张量沿 dim 维按 index 逐元素提取。
+    x 与 index 维度数相同；index.shape 除 dim 维外其余维度 <= x 对应维度；
+    输出 shape 与 index.shape 完全一致，dtype 与 x 一致。
+    端侧 kirin9030 聚焦 LLM embedding/lookup 类推理 shape（单核、UB 128KB、无 L2）。
+  shape_support: |
+    x: 1-5D，各维大小 ∈ [1, 8192]
+    index: 与 x 维度数相同；除 dim 维外，其余各维 <= x 对应维；dim 维大小 ∈ [1, x.shape[dim]]
+    输出 shape == index.shape
+    总元素数（x + index）∈ [2, 2^23]
+  precision_thresholds:
+    float16: 9.765625e-4   # 2^-10
+    float32: 1.220703125e-4 # 2^-13
+    int8: 0.0               # 整数精确
+    int32: 0.0              # 整数精确
+  attrs:
+  - name: dim
+    type: int64
+    default: 0
+    description: gather 操作的维度索引（torch.gather 的 dim 参数）
+    required: false
+  inputs:
+  - name: x
+    description: 输入张量（数据源）
+    dtype:
+    - float16
+    - float32
+    - int8
+    - int32
+  - name: index
+    description: 索引张量；元素值需在 [0, x.shape[dim]) 范围内
+    dtype:
+    - int8
+    - int32
+  outputs:
+  - name: y
+    description: 输出张量，gather 结果（shape == index.shape，dtype 与 x 一致）
+    dtype:
+    - float16
+    - float32
+    - int8
+    - int32
+  schema: gather(Tensor x, Tensor index, int dim=0) -> Tensor y

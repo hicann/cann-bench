@@ -1,0 +1,19 @@
+operator,case_id,input_shape,dtype,attrs,value_range,note
+RmsNorm,1,"[[128, 768], [768]]","[""float16"", ""float16""]","{""epsilon"": 1e-06}","[-1, 1]",S-float16-98K-对齐-hidden768-symmetric-small | baseline_kernels: RmsNorm×1
+RmsNorm,2,"[[128, 1024], [1024]]","[""float32"", ""float32""]","{""epsilon"": 1e-06}","[-2, 2]",S-float32-131K-对齐-hidden1024-symmetric-small | baseline_kernels: RmsNorm×1
+RmsNorm,3,"[[256, 2048], [2048]]","[""float16"", ""float16""]","{""epsilon"": 1e-06}","[-10, 10]",M-float16-524K-对齐-hidden2048-symmetric-mid | baseline_kernels: RmsNorm×1
+RmsNorm,4,"[[512, 4096], [4096]]","[""float32"", ""float32""]","{""epsilon"": 1e-06}","[-100, 100]",L-float32-2M-对齐-hidden4096-symmetric-large | baseline_kernels: RmsNorm×1
+RmsNorm,5,"[[1023, 4097], [4097]]","[""float16"", ""float16""]","{""epsilon"": 1e-05}","[-5, 5]",L-float16-4.2M-非对齐-hidden4097-epsilon1e5 | baseline_kernels: RmsNorm×1
+RmsNorm,6,"[[67, 1023], [1023]]","[""float16"", ""float16""]","{""epsilon"": 1e-08}","[-0.1, 0.1]",S-float16-68K-非对齐-epsilon1e8-symmetric-tiny | baseline_kernels: RmsNorm×1
+RmsNorm,7,"[[511, 2049], [2049]]","[""float32"", ""float32""]","{""epsilon"": 0.0001}","[-1, 1]",M-float32-1M-非对齐-hidden2049-epsilon1e4 | baseline_kernels: RmsNorm×1
+RmsNorm,8,"[[127, 769], [769]]","[""float16"", ""float16""]","{""epsilon"": 1e-06}","[-1, 2]",S-float16-98K-非对齐-hidden769 | baseline_kernels: RmsNorm×1
+RmsNorm,9,"[[129, 2049], [2049]]","[""float32"", ""float32""]","{""epsilon"": 1e-06}","[-50, 100]",M-float32-264K-非对齐-hidden2049 | baseline_kernels: RmsNorm×1
+RmsNorm,10,"[[255, 4097], [4097]]","[""float16"", ""float16""]","{""epsilon"": 1e-06}","[-3, 6]",M-float16-1M-非对齐-hidden4097 | baseline_kernels: RmsNorm×1
+RmsNorm,11,"[[1009, 1021], [1021]]","[""float16"", ""float16""]","{""epsilon"": 1e-07}","[-1, 1]",M-float16-1M-非对齐-prime-hidden1021-epsilon1e7 | baseline_kernels: RmsNorm×1
+RmsNorm,12,"[[367, 373], [373]]","[""float32"", ""float32""]","{""epsilon"": 1e-05}","[-10, 10]",S-float32-137K-非对齐-prime-hidden373-epsilon1e5 | baseline_kernels: RmsNorm×1
+RmsNorm,13,"[[1, 128, 1024], [1024]]","[""float16"", ""float16""]","{""epsilon"": 1e-06}","[-1, 1]",S-float16-131K-对齐-3D-hidden1024 | baseline_kernels: RmsNorm×1
+RmsNorm,14,"[[2, 128, 2048], [2048]]","[""float32"", ""float32""]","{""epsilon"": 1e-06}","[-5, 5]",M-float32-524K-对齐-3D-hidden2048 | baseline_kernels: RmsNorm×1
+RmsNorm,15,"[[1, 4, 128, 1024], [1024]]","[""float16"", ""float16""]","{""epsilon"": 1e-08}","[-0.2, 0.2]",M-float16-524K-对齐-4D-hidden1024-epsilon1e8-tiny | baseline_kernels: RmsNorm×1
+RmsNorm,16,"[[255, 4096], [4096]]","[""float16"", ""float16""]","{""epsilon"": 0.001}","[-100, 100]",M-float16-1M-对齐-fp16-large-epsilon1e3 | baseline_kernels: RmsNorm×1
+RmsNorm,17,"[[7, 11, 4096], [4096]]","[""float32"", ""float32""]","{""epsilon"": 0.0001}","[0, 0]",S-float32-316K-非对齐-3D-zero-value | baseline_kernels: RmsNorm×1
+RmsNorm,18,"[[2, 3, 17, 1024], [1024]]","[""float32"", ""float32""]","{""epsilon"": 1e-06}","[-20, 40]",M-float32-104K-非对齐-4D-asymmetric-range | baseline_kernels: RmsNorm×1

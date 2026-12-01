@@ -1,0 +1,21 @@
+operator,case_id,input_shape,dtype,attrs,value_range,note
+Gather,1,"[[8192], [4096]]","[""float32"", ""int32""]","{""dim"": 0}","[[-Infinity, Infinity], [0, 8191]]",S-float32-int32_idx-12K-对齐-1D-dim=0-inf特殊值 | baseline_kernels: GatherElementsV2×1
+Gather,2,"[[4, 255, 2049], [4, 127, 2049]]","[""float32"", ""int32""]","{""dim"": 2}","[[-3, 6], [0, 2048]]",M-float32-int32_idx-2.6M-非对齐-3D-dim=2-非对称中值域 | baseline_kernels: GatherElements×1
+Gather,3,"[[1024, 16384], [1024, 8192]]","[""float16"", ""int32""]","{""dim"": 1}","[[-1, 1], [0, 16383]]",X-float16-int32_idx-16M-CONTIG-32KB-slice-dim1 | baseline_kernels: GatherElementsV2×1
+Gather,4,"[[256, 4096], [64, 4096]]","[""float16"", ""int32""]","{""dim"": 0}","[[-1, 1], [0, 255]]",X-float16-int32_idx-2M-TILED-cw128-idxDim64-dim0 | baseline_kernels: GatherElementsV2×1
+Gather,5,"[[1024, 32768], [1024, 8192]]","[""float16"", ""int32""]","{""dim"": 1}","[[-1, 1], [0, 32767]]",X-float16-int32_idx-32M-CONTIG-64KB-slice-dim1 | baseline_kernels: GatherElementsV2×1
+Gather,6,"[[1024, 16384], [1024, 4096]]","[""float32"", ""int32""]","{""dim"": 1}","[[-2, 2], [0, 16383]]",X-float32-int32_idx-48M-CONTIG-64KB-slice-dim1 | baseline_kernels: GatherElementsV2×1
+Gather,7,"[[1024, 16384], [1024, 4096]]","[""int32"", ""int32""]","{""dim"": 1}","[[-1000, 1000], [0, 16383]]",X-int32-int32_idx-48M-CONTIG-64KB-slice-dim1 | baseline_kernels: GatherElementsV2×1
+Gather,8,"[[8, 512, 4096], [8, 512, 2048]]","[""float16"", ""int32""]","{""dim"": 2}","[[-1, 1], [0, 4095]]",X-float16-int32_idx-24M-CONTIG-3D-dim2 | baseline_kernels: GatherElementsV2×1
+Gather,9,"[[56, 2048], [32, 2048]]","[""float32"", ""int32""]","{""dim"": 0}","[[-2, 2], [0, 55]]",X-float32-int32_TILED-cw256-8tiles-dim0 | baseline_kernels: GatherElementsV2×1
+Gather,10,"[[56, 2048], [32, 2048]]","[""int32"", ""int32""]","{""dim"": 0}","[[-1000, 1000], [0, 55]]",X-int32-int32_TILED-cw256-8tiles-dim0 | baseline_kernels: GatherElementsV2×1
+Gather,11,"[[1024, 16384, 1], [1024, 8192, 1]]","[""float16"", ""int32""]","{""dim"": 1}","[[-1, 1], [0, 16383]]",X-float16-int32_CONTIG-3D-trail1-dim1 | baseline_kernels: GatherElementsV2×1
+Gather,12,"[[1, 1024, 16384], [1, 1024, 8192]]","[""float16"", ""int32""]","{""dim"": 2}","[[-1, 1], [0, 16383]]",X-float16-int32_CONTIG-3D-32KB-dim2 | baseline_kernels: GatherElementsV2×1
+Gather,13,"[[16384], [8192]]","[""float16"", ""int32""]","{""dim"": 0}","[[-1, 1], [0, 16383]]",X-float16-int32_CONTIG-1D-32KB | baseline_kernels: GatherElementsV2×1
+Gather,14,"[[1, 1, 1024, 16384], [1, 1, 1024, 8192]]","[""float16"", ""int32""]","{""dim"": 3}","[[-1, 1], [0, 16383]]",X-float16-int32_CONTIG-4D-32KB-dim3 | baseline_kernels: GatherElementsV2×1
+Gather,15,"[[1, 1, 1, 1024, 16384], [1, 1, 1, 1024, 8192]]","[""float16"", ""int32""]","{""dim"": 4}","[[-1, 1], [0, 16383]]",X-float16-int32_CONTIG-5D-32KB-dim4 | baseline_kernels: GatherElementsV2×1
+Gather,16,"[[8192], [4096]]","[""int32"", ""int32""]","{""dim"": 0}","[[-1000, 1000], [0, 8191]]",X-int32-int32_CONTIG-1D-32KB | baseline_kernels: GatherElementsV2×1
+Gather,17,"[[1024, 12288], [1024, 3072]]","[""float32"", ""int32""]","{""dim"": 1}","[[-2, 2], [0, 12287]]",X-float32-int32_CONTIG-48KB-slice-dim1 | baseline_kernels: GatherElementsV2×1
+Gather,18,"[[1000, 12000], [1000, 6000]]","[""float16"", ""int32""]","{""dim"": 1}","[[-1, 1], [0, 11999]]",X-float16-int32_CONTIG-24KB-slice-dim1-非对齐 | baseline_kernels: GatherElementsV2×1
+Gather,19,"[[2, 512, 6144], [2, 512, 2048]]","[""float32"", ""int32""]","{""dim"": 2}","[[-2, 2], [0, 6143]]",X-float32-int32_CONTIG-3D-24KB-slice-dim2 | baseline_kernels: GatherElementsV2×1
+Gather,20,"[[1024, 24576], [1024, 8192]]","[""float16"", ""int32""]","{""dim"": 1}","[[-1, 1], [0, 24575]]",X-float16-int32_CONTIG-48KB-slice-dim1 | baseline_kernels: GatherElementsV2×1

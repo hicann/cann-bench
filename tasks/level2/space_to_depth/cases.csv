@@ -1,0 +1,25 @@
+operator,case_id,input_shape,dtype,attrs,value_range,note
+SpaceToDepth,1,"[[1, 16, 128, 16]]","[""float32""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",S-float32-32K-对齐-4D-bs=8 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,2,"[[1, 16, 32, 256]]","[""float32""]","{""block_size"": 4, ""data_format"": ""NCHW""}","[-1, 1]",S-float32-131K-对齐-4D-bs=4 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,3,"[[4, 64, 16, 32]]","[""float32""]","{""block_size"": 4, ""data_format"": ""NCHW""}","[-1, 1]",S-float32-131K-对齐-4D-bs=4 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,4,"[[3, 64, 62, 402]]","[""float32""]","{""block_size"": 2, ""data_format"": ""NCHW""}","[-1, 1]","M-float32-4.8M-非对齐-4D-bs=2（gcd(62,402)=2，bs 唯一） | baseline_kernels: SpaceToDepth×1"
+SpaceToDepth,5,"[[4, 8, 312, 392]]","[""float32""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",M-float32-3.9M-对齐-4D-bs=8 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,6,"[[6, 64, 336, 242]]","[""float32""]","{""block_size"": 2, ""data_format"": ""NCHW""}","[-1, 1]","L-float32-31M-W非对齐-4D-bs=2（gcd(336,242)=2，bs 唯一） | baseline_kernels: SpaceToDepth×1"
+SpaceToDepth,7,"[[8, 16, 256, 16]]","[""float16""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",S-float16-524K-对齐-4D-bs=8 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,8,"[[2, 32, 32, 64]]","[""float16""]","{""block_size"": 4, ""data_format"": ""NCHW""}","[-1, 1]",S-float16-131K-对齐-4D-bs=4 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,9,"[[2, 16, 128, 32]]","[""float16""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",S-float16-131K-对齐-4D-bs=8 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,10,"[[8, 64, 204, 424]]","[""float16""]","{""block_size"": 4, ""data_format"": ""NCHW""}","[-1, 1]","L-float16-44M-非对齐-4D-bs=4（gcd(204,424)=4） | baseline_kernels: SpaceToDepth×1"
+SpaceToDepth,11,"[[8, 32, 182, 208]]","[""float16""]","{""block_size"": 2, ""data_format"": ""NCHW""}","[-1, 1]","M-float16-9.7M-非对齐-4D-bs=2（gcd(182,208)=2，bs 唯一） | baseline_kernels: SpaceToDepth×1"
+SpaceToDepth,12,"[[6, 16, 456, 232]]","[""float16""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",L-float16-10M-对齐-4D-bs=8 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,13,"[[8, 40, 105, 267]]","[""float16""]","{""block_size"": 3, ""data_format"": ""NCHW""}","[-1, 1]","M-float16-9M-非对齐-4D-bs=3（gcd(105,267)=3，bs 唯一） | baseline_kernels: SpaceToDepth×1"
+SpaceToDepth,14,"[[2, 64, 32, 64]]","[""float32""]","{""block_size"": 2, ""data_format"": ""NCHW""}","[-1, 1]",S-float32-262K-对齐-4D-bs=2 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,15,"[[1, 32, 416, 416]]","[""float16""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",M-float16-5.5M-对齐-4D-bs=8-YOLOv4-416输入 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,16,"[[2, 64, 320, 320]]","[""float16""]","{""block_size"": 4, ""data_format"": ""NCHW""}","[-1, 1]",L-float16-13M-对齐-4D-bs=4-backbone特征 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,17,"[[4, 32, 160, 160]]","[""float32""]","{""block_size"": 2, ""data_format"": ""NCHW""}","[-1, 1]",M-float32-3.3M-对齐-4D-bs=2-浅层特征 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,18,"[[8, 16, 128, 128]]","[""float16""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",M-float16-2.1M-对齐-4D-bs=8-深层特征-N8 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,19,"[[1, 128, 64, 64]]","[""float32""]","{""block_size"": 2, ""data_format"": ""NCHW""}","[-1, 1]",S-float32-524K-对齐-4D-bs=2-深层特征小 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,20,"[[2, 16, 256, 256]]","[""float16""]","{""block_size"": 4, ""data_format"": ""NCHW""}","[-1, 1]",M-float16-2.1M-对齐-4D-bs=4-中间特征 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,21,"[[4, 64, 96, 96]]","[""float32""]","{""block_size"": 8, ""data_format"": ""NCHW""}","[-1, 1]",M-float32-2.4M-对齐-4D-bs=8-检测头前置 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,22,"[[1, 32, 64, 64]]","[""float16""]","{""block_size"": 2, ""data_format"": ""NCHW""}","[-1, 1]",S-float16-131K-对齐-4D-bs=2-小特征 | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,23,"[[1, 32, 416, 416]]","[""float16""]","{""block_size"": 8, ""data_format"": ""NCHW""}","['-inf', 'inf']",M-float16-5.5M-对齐-4D-bs=8-特殊值Inf | baseline_kernels: SpaceToDepth×1
+SpaceToDepth,24,"[[2, 16, 256, 256]]","[""float32""]","{""block_size"": 4, ""data_format"": ""NCHW""}","['nan', 'nan']",M-float32-2.1M-对齐-4D-bs=4-特殊值NaN | baseline_kernels: SpaceToDepth×1

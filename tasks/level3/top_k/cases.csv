@@ -1,0 +1,22 @@
+operator,case_id,input_shape,dtype,attrs,value_range,note
+TopK,1,[[1048576]],"[""float16""]","{""k"": 10, ""dim"": -1, ""largest"": true}","[-1, 1]",M-float16-1.0M-对齐-1D-k=10-dim=-1
+TopK,2,"[[2048, 2048]]","[""float16""]","{""k"": 100, ""dim"": -1, ""largest"": true}","[-3, 3]",M-float16-4.2M-对齐-2D-k=100-dim=-1
+TopK,3,"[[4096, 4096]]","[""float16""]","{""k"": 64, ""dim"": -1, ""largest"": true}","[-3, 3]",L-float16-16.8M-对齐-2D-k=64-dim=-1
+TopK,4,"[[8192, 8192]]","[""float16""]","{""k"": 256, ""dim"": 0, ""largest"": true}","[-10000, 10000]",L-float16-67.1M-对齐-2D-k=256-dim=0
+TopK,5,"[[4096, 8192]]","[""float16""]","{""k"": 512, ""dim"": -1, ""largest"": false}","[-60000, 60000]",L-float16-33.6M-对齐-2D-k=512-dim=-1-smallest
+TopK,6,"[[8192, 8192]]","[""float16""]","{""k"": 1024, ""dim"": 0, ""largest"": true}","[-1000, 1000]",L-float16-67.1M-对齐-2D-k=1024-dim=0
+TopK,7,"[[1023, 1023]]","[""float16""]","{""k"": 10, ""dim"": -1, ""largest"": true}","[-0.1, 0.1]",M-float16-1.0M-非对齐-2D-k=10-dim=-1-微小值域
+TopK,8,"[[1009, 1021]]","[""float16""]","{""k"": 50, ""dim"": 0, ""largest"": false}","[-1, 2]",M-float16-1.0M-非对齐-2D-k=50-dim=0-smallest
+TopK,9,"[[1537, 769]]","[""float16""]","{""k"": 128, ""dim"": -1, ""largest"": true}","[-5, 10]",M-float16-1.2M-非对齐-2D-k=128-dim=-1-非对称
+TopK,10,"[[363, 367, 373]]","[""float16""]","{""k"": 20, ""dim"": 1, ""largest"": true}","[-50, 100]",L-float16-49.7M-非对齐-3D-k=20-dim=1
+TopK,11,"[[2049, 513]]","[""float16""]","{""k"": 256, ""dim"": -1, ""largest"": true}","[-65504, 65504]",M-float16-1.1M-非对齐-2D-k=256-dim=-1-float16边界值
+TopK,12,"[[3, 7, 13, 4001]]","[""float16""]","{""k"": 2000, ""dim"": -1, ""largest"": true}","[-88, 88]",M-float16-1.1M-非对齐-4D-k=2000-dim=-1-大k
+TopK,13,"[[2, 7, 256, 256]]","[""float16""]","{""k"": 7, ""dim"": 1, ""largest"": false}","[-0.01, 0.01]",S-float16-918K-对齐-4D-k=7-dim=1-smallest-微小值域-k=dim_size
+TopK,14,[[1000003]],"[""float16""]","{""k"": 100, ""dim"": -1, ""largest"": true}","[-60000, 60000]",M-float16-1.0M-非对齐-1D-k=100-dim=-1-宽动态范围
+TopK,15,"[[11, 13, 17, 67]]","[""float16""]","{""k"": 17, ""dim"": 2, ""largest"": true}","[-6e-05, 6e-05]",S-float16-163K-非对齐-4D-k=17-dim=2-次正规密集比较-k=dim_size
+TopK,16,"[[3, 7, 11, 1013]]","[""float16""]","{""k"": 10, ""dim"": -1, ""largest"": true}","[0, 3]",S-float16-234K-非对齐-4D-k=10-dim=-1-高并列
+TopK,17,"[[512, 2049]]","[""float16""]","{""k"": 512, ""dim"": -1, ""largest"": true}","[-0.5, 0.5]",M-float16-1.0M-非对齐-2D-k=512-dim=-1-微小值域
+TopK,18,"[[255, 8193]]","[""float16""]","{""k"": 128, ""dim"": 0, ""largest"": false}","[-1, 3]",M-float16-2.1M-非对齐-2D-k=128-dim=0-smallest
+TopK,19,"[[4097, 511]]","[""float16""]","{""k"": 256, ""dim"": -1, ""largest"": true}","[0, 255]",M-float16-2.1M-非对齐-2D-k=256-dim=-1-大值域
+TopK,20,"[[2, 511, 2049]]","[""float16""]","{""k"": 100, ""dim"": 1, ""largest"": true}","[-3, 6]",M-float16-2.1M-非对齐-3D-k=100-dim=1-非对称中值域
+TopK,21,[[8388608]],"[""float16""]","{""k"": 64, ""dim"": -1, ""largest"": true}","[-4, 4]",L-float16-8.4M-对齐-1D-k=64-dim=-1-最大单维2^23

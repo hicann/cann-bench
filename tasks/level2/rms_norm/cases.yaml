@@ -1,0 +1,176 @@
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software; you can redistribute it and/or modify it under
+# the terms and conditions of the CANN Open Software License Agreement
+# Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS FILE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+# 端侧 kirin9030 RmsNorm 用例（参照云侧 tasks/level2/rms_norm 改写为端侧推理 shape）。
+# 覆盖 2-4D、fp16/fp32、对齐/非对齐 hidden、多种 epsilon、小/中/大值域。
+cases:
+- operator: RmsNorm
+  case_id: 1
+  input_shape:
+  - [128, 768]
+  - [768]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-1, 1]
+  note: "S-float16-98K-对齐-hidden768-symmetric-small | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 2
+  input_shape:
+  - [128, 1024]
+  - [1024]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-2, 2]
+  note: "S-float32-131K-对齐-hidden1024-symmetric-small | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 3
+  input_shape:
+  - [256, 2048]
+  - [2048]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-10, 10]
+  note: "M-float16-524K-对齐-hidden2048-symmetric-mid | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 4
+  input_shape:
+  - [512, 4096]
+  - [4096]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-100, 100]
+  note: "L-float32-2M-对齐-hidden4096-symmetric-large | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 5
+  input_shape:
+  - [1023, 4097]
+  - [4097]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-5}
+  value_range: [-5, 5]
+  note: "L-float16-4.2M-非对齐-hidden4097-epsilon1e5 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 6
+  input_shape:
+  - [67, 1023]
+  - [1023]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-8}
+  value_range: [-0.1, 0.1]
+  note: "S-float16-68K-非对齐-epsilon1e8-symmetric-tiny | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 7
+  input_shape:
+  - [511, 2049]
+  - [2049]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-4}
+  value_range: [-1, 1]
+  note: "M-float32-1M-非对齐-hidden2049-epsilon1e4 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 8
+  input_shape:
+  - [127, 769]
+  - [769]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-1, 2]
+  note: "S-float16-98K-非对齐-hidden769 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 9
+  input_shape:
+  - [129, 2049]
+  - [2049]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-50, 100]
+  note: "M-float32-264K-非对齐-hidden2049 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 10
+  input_shape:
+  - [255, 4097]
+  - [4097]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-3, 6]
+  note: "M-float16-1M-非对齐-hidden4097 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 11
+  input_shape:
+  - [1009, 1021]
+  - [1021]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-7}
+  value_range: [-1, 1]
+  note: "M-float16-1M-非对齐-prime-hidden1021-epsilon1e7 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 12
+  input_shape:
+  - [367, 373]
+  - [373]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-5}
+  value_range: [-10, 10]
+  note: "S-float32-137K-非对齐-prime-hidden373-epsilon1e5 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 13
+  input_shape:
+  - [1, 128, 1024]
+  - [1024]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-1, 1]
+  note: "S-float16-131K-对齐-3D-hidden1024 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 14
+  input_shape:
+  - [2, 128, 2048]
+  - [2048]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-5, 5]
+  note: "M-float32-524K-对齐-3D-hidden2048 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 15
+  input_shape:
+  - [1, 4, 128, 1024]
+  - [1024]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-8}
+  value_range: [-0.2, 0.2]
+  note: "M-float16-524K-对齐-4D-hidden1024-epsilon1e8-tiny | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 16
+  input_shape:
+  - [255, 4096]
+  - [4096]
+  dtype: [float16, float16]
+  attrs: {epsilon: 1.0e-3}
+  value_range: [-100, 100]
+  note: "M-float16-1M-对齐-fp16-large-epsilon1e3 | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 17
+  input_shape:
+  - [7, 11, 4096]
+  - [4096]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-4}
+  value_range: [0, 0]
+  note: "S-float32-316K-非对齐-3D-zero-value | baseline_kernels: RmsNorm×1"
+- operator: RmsNorm
+  case_id: 18
+  input_shape:
+  - [2, 3, 17, 1024]
+  - [1024]
+  dtype: [float32, float32]
+  attrs: {epsilon: 1.0e-6}
+  value_range: [-20, 40]
+  note: "M-float32-104K-非对齐-4D-asymmetric-range | baseline_kernels: RmsNorm×1"
