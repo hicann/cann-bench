@@ -42,6 +42,12 @@ export PYTHONPATH="$(pwd)/src:${PYTHONPATH}"
 
 编写或生成算子前，请先阅读[评测输入与接口规范](../spec/submission_spec.md)，了解解包后 `source_dir`、`build.sh`/wheel 约束、接口发现方式及 auto-pipeline 校验规则编号，再阅读[算子提交行为与禁止规则](submission_rules.md)，了解检测范围、提交约束、违规处理及行为示例。通过 `cannbench.com` 网站提交时还需满足网站自身的 ZIP 上传规则。
 
+### 评测会话
+
+每次评测（含 Golden 自验证）或运行 `bash scripts/run_test.sh`，建议使用未加载自定义 vendor 环境的独立终端，仅激活所需 Python 环境并加载对应版本的 CANN 基础环境。不要复用先前手动加载 vendor 做独立算子调用的终端；从该终端启动子 shell 也会继承环境。
+
+ACLNN 示例的 `libcust_opapi.so` 含有与内置算子同名的 `aclnnAdd`。手动加载 vendor 后，`ASCEND_CUSTOM_OPP_PATH`、`LD_LIBRARY_PATH` 中的 vendor 路径可能使原生 NPU 算子调用进入自定义实现，导致评测或测试进程段错误。请确保新终端未从启动脚本自动加载旧 vendor；在干净环境中启动新的 Python 进程。卸载 wheel 不会清理这些环境变量。
+
 ### 快速体验（评测任务样例）
 
 项目提供了 Add/Sqrt 两个轻量评测任务 fixture，可用于快速验证评测流水线是否正常工作：
@@ -72,6 +78,8 @@ source "${CANN_BENCH_VENDOR_DIR}/bin/set_env.bash"
 ```
 
 再启动 Python 执行调用。旧安装没有环境脚本时，手动配置及动态库排查步骤见 [ACLNN 示例安装使用](../../examples/aclnn_launch_example/README.md#安装使用)。
+
+独立调用时使用 CPU 计算数值对照（如 `x.cpu() + y.cpu()`）；完成后，后续评测和仓库测试请切换回[干净会话](#评测会话)。
 
 ### 从源码目录评测（推荐）
 
@@ -189,6 +197,8 @@ source "${CANN_BENCH_VENDOR_DIR}/bin/set_env.bash"
 ## Golden 自验证
 
 将 golden 函数打包成 `cann_bench` whl，通过 `run_evaluation.sh` 验证 golden(NPU) 与 golden(CPU fp64) 的精度一致性：
+
+开始前按[评测会话说明](#评测会话)使用干净终端，避免先前加载的自定义 vendor 环境影响 Golden 中的原生 NPU 运算。
 
 先运行 `./scripts/run_evaluation.sh -a list` 查看当前题集。下面的 `<op_name>`、
 `level<N>` 和 `<op_dir>` 都是占位值，执行前请替换为实际值：`OP_NAME` 使用所选

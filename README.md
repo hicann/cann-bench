@@ -255,8 +255,12 @@ import cann_bench
 
 x = torch.randn(10, 32, dtype=torch.float32).npu()
 y = torch.randn(10, 32, dtype=torch.float32).npu()
+expected = x.cpu() + y.cpu()  # 数值对照在 CPU 上计算，避免 vendor 同名算子影响原生 NPU 加法
 result = cann_bench.add(x, y)
+torch.testing.assert_close(result.cpu(), expected)
 ```
+
+手动加载 vendor 会保留当前终端的 `ASCEND_CUSTOM_OPP_PATH`、`LD_LIBRARY_PATH` 等配置；其中的同名算子库可能影响后续原生 NPU 调用，导致段错误。再次评测（含 Golden 自验证）或运行 `bash scripts/run_test.sh` 前，建议使用[干净会话](docs/guide/quick_start.md#评测会话)，仅加载所需 Python 和 CANN 基础环境。
 
 > ⚠️ **注意：`cann_bench` 包名冲突**。仓库中存在两个同名的 `cann_bench` Python 包，二者**互斥**，同时只应安装其一：
 >

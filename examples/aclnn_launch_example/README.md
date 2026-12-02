@@ -305,6 +305,8 @@ export LD_LIBRARY_PATH="${CANN_BENCH_VENDOR_DIR}/op_api/lib${LD_LIBRARY_PATH:+:$
 
 这些配置须在**启动 Python 前**完成；每个新终端都需要重新加载。通过 `scripts/run_evaluation.sh` 安装和评测时，vendor 环境只在评测进程及其子进程中生效，不会修改调用它的终端。
 
+手动加载 vendor 的终端用于独立调用本示例；后续评测、Golden 自验证或仓库测试建议切换到[干净会话](../../docs/guide/quick_start.md#评测会话)，避免继承此处的 vendor 环境。
+
 ### wheel包安装
 
 ```bash
@@ -317,19 +319,25 @@ python -m pip install dist/cann_bench-*.whl --no-deps
 
 ### Python API
 
-确认已在当前终端加载上面的 vendor 环境，再启动 Python：
+确认已在当前终端加载上面的 vendor 环境，再启动 Python。Add 的数值对照在 CPU 上计算：
 
 ```python
+import torch
+import torch_npu
 import cann_bench
-z = cann_bench.add(x, y)          # Add算子
-r = cann_bench.sqrt(x)            # Sqrt算子
-m = cann_bench.mul(x, y)          # 新增Mul算子
-# 或通过torch.ops调用
-z = torch.ops.cann_bench.add(x, y)
+
+x = torch.rand(10, 32, dtype=torch.float32).npu()
+y = torch.rand(10, 32, dtype=torch.float32).npu()
+expected = x.cpu() + y.cpu()
+z = cann_bench.add(x, y)
+torch.testing.assert_close(z.cpu(), expected)
 ```
+
+也可用 `torch.ops.cann_bench.add(x, y)` 调用 Add；Sqrt 接口为 `cann_bench.sqrt(x)`，完成前述 Mul 开发后可调用 `cann_bench.mul(x, y)`。
 
 ### 动态库加载问题排查
 
 - `Failed to load libcust_opapi.so`：检查 `.run` 的实际安装目录、当前终端的 `LD_LIBRARY_PATH` / `ASCEND_CUSTOM_OPP_PATH`，并重新加载 vendor 环境后启动新的 Python 进程。错误中的 `Dynamic loader error` 保留底层加载失败原因。
 - 库文件存在但仍加载失败：运行 `ldd "${CANN_BENCH_VENDOR_DIR}/op_api/lib/libcust_opapi.so"`，检查 CANN 等依赖是否缺失，以及 CANN 环境是否与构建时匹配。
 - `Required custom operator symbol ... was not found`：库已加载，但没有所需符号。检查 `.run` 是否包含该算子，以及是否因多个 vendor 的同名库而加载了旧包或其他包。
+- 自定义 Add 正常，但原生 NPU `x + y` 段错误：本示例的 `libcust_opapi.so` 导出与内置算子同名的 `aclnnAdd`，加载后可能使原生调用进入自定义实现。使用上面的 CPU 数值对照；后续评测和测试按[干净会话说明](../../docs/guide/quick_start.md#评测会话)重新启动进程。
