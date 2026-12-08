@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file add_host.cpp
+ * \file add_kernel.cpp
  * \brief Add host code - kernel launch and tiling (compiled with bisheng + -xasc)
  */
 

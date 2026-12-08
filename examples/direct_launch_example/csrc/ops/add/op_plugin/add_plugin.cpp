@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file add_api.cpp
+ * \file add_plugin.cpp
  * \brief Add API layer - torch bindings (compiled with g++)
  */
 

@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file sqrt_host.cpp
+ * \file sqrt_kernel.cpp
  * \brief Sqrt host code - kernel launch and tiling (compiled with bisheng + -xasc)
  *
  * AscendC::Sqrt has no native fp16/bf16 overload, so for those dtypes we

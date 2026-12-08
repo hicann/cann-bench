@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file sqrt_api.cpp
+ * \file sqrt_plugin.cpp
  * \brief Sqrt API layer - torch bindings (compiled with g++)
  */
 
