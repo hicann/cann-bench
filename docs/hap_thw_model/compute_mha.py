@@ -107,7 +107,8 @@ def load_rows(path):
 
 def validate_open():
     rows = load_rows(os.path.join(REPO, "tasks/level4/mha/cases.csv"))
-    meta = json.load(open(os.path.join(REPO, "tasks/metadata/910b2.json")))
+    with open(os.path.join(REPO, "tasks/metadata/910b2.json"), encoding="utf-8") as f:
+        meta = json.load(f)
     ref = meta["level4"]["mha"]
     worst = (0.0, None)
     for row in rows:

@@ -72,7 +72,8 @@ def main():
     repo = H.REPO_ROOT
 
     # ---- validate open cases 1-20 ----
-    meta = json.load(open(os.path.join(repo, "tasks/metadata/910b2.json")))["level2"]["softmax"]
+    with open(os.path.join(repo, "tasks/metadata/910b2.json"), encoding="utf-8") as f:
+        meta = json.load(f)["level2"]["softmax"]
     open_rows = parse_cases(os.path.join(repo, "tasks/level2/softmax/cases.csv"))
     max_rel = 0.0
     worst = None

@@ -92,7 +92,8 @@ def load(path):
 def validate():
     rows = load(os.path.join(OPDIR, "cases.csv"))
     res = run(rows)
-    meta = json.load(open(os.path.join(ROOT, "tasks", "metadata", "910b2.json")))["level2"]["arg_max"]
+    with open(os.path.join(ROOT, "tasks", "metadata", "910b2.json"), encoding="utf-8") as f:
+        meta = json.load(f)["level2"]["arg_max"]
     worst = 0.0
     wc = None
     for cid, exp in meta.items():
@@ -135,5 +136,6 @@ if __name__ == "__main__":
     }
     outp = os.path.join(HERE, "hap_work", "level2__arg_max.json")
     os.makedirs(os.path.dirname(outp), exist_ok=True)
-    json.dump(payload, open(outp, "w"), indent=1)
+    with open(outp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=1)
     print("wrote", outp)

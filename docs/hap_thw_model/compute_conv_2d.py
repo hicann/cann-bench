@@ -82,7 +82,8 @@ def parse_row(row):
 
 
 def run_open_validation():
-    ref = json.load(open(os.path.join(ROOT, "tasks", "metadata", "910b2.json")))
+    with open(os.path.join(ROOT, "tasks", "metadata", "910b2.json"), encoding="utf-8") as f:
+        ref = json.load(f)
     ref = ref["level3"]["conv_2d"]
     max_rel = 0.0
     worst = None
@@ -151,7 +152,8 @@ def main():
     }
     outpath = os.path.join(HERE, "hap_work", "level3__conv_2d.json")
     os.makedirs(os.path.dirname(outpath), exist_ok=True)
-    json.dump(out, open(outpath, "w"), indent=2)
+    with open(outpath, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2)
     print(f"\nwrote {outpath}")
 
 

@@ -72,7 +72,8 @@ def compute_case(shape, dt, attrs):
 
 def validate():
     rows = parse_rows(os.path.join(OP_DIR, "cases.csv"))
-    meta = json.load(open(os.path.join(ROOT, "tasks", "metadata", "910b2.json")))
+    with open(os.path.join(ROOT, "tasks", "metadata", "910b2.json"), encoding="utf-8") as f:
+        meta = json.load(f)
     ref = meta["level1"]["swi_glu"]
     worst = (0.0, None)
     for cid, shape, dt, attrs in rows:
@@ -115,7 +116,8 @@ def emit():
     outdir = os.path.join(HERE, "hap_work")
     os.makedirs(outdir, exist_ok=True)
     p = os.path.join(outdir, "level1__swi_glu.json")
-    json.dump(out, open(p, "w"), indent=2)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2)
     print(f"\nwrote {p}")
     b2 = [c["910b2"]["t_hw_us"] for c in cases.values()]
     pr = [c["950pr"]["t_hw_us"] for c in cases.values()]

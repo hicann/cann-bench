@@ -154,7 +154,8 @@ def load_cases(path):
 
 
 def validate_open():
-    meta = json.load(open(os.path.join(ROOT, "tasks", "metadata", "910b2.json")))
+    with open(os.path.join(ROOT, "tasks", "metadata", "910b2.json"), encoding="utf-8") as f:
+        meta = json.load(f)
     ref = meta["level4"]["mla"]
     rows = load_cases(os.path.join(OPDIR, "cases.csv"))
     worst = (0.0, None)

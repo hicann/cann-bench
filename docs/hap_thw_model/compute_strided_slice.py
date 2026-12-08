@@ -165,7 +165,8 @@ def load_csv(path):
 
 def main():
     # --- validate against open cases 1-20 ---
-    meta = json.load(open(os.path.join(ROOT, "tasks", "metadata", "910b2.json")))
+    with open(os.path.join(ROOT, "tasks", "metadata", "910b2.json"), encoding="utf-8") as f:
+        meta = json.load(f)
     gold = meta["level3"]["strided_slice"]
     open_rows = load_csv(os.path.join(OPDIR, "cases.csv"))
     max_rel = 0.0
