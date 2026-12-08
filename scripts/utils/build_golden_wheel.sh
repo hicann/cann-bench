@@ -83,6 +83,15 @@ Golden whl 打包脚本
 EOF
 }
 
+require_option_value() {
+    local opt_name="$1"
+    if [[ $# -lt 2 || -z "$2" || "$2" == --* || "$2" == -[a-zA-Z]* ]]; then
+        echo "错误: 选项 ${opt_name} 缺少有效参数值" >&2
+        show_help >&2
+        exit 1
+    fi
+}
+
 # 解析参数
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -91,18 +100,22 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         --operator)
+            require_option_value "$@"
             OPERATORS+=("$2")
             shift 2
             ;;
         --level)
+            require_option_value "$@"
             LEVEL="$2"
             shift 2
             ;;
         --task-dir)
+            require_option_value "$@"
             TASK_DIR="$2"
             shift 2
             ;;
         --output-dir)
+            require_option_value "$@"
             OUTPUT_DIR="$2"
             shift 2
             ;;
