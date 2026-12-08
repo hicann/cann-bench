@@ -177,6 +177,9 @@ AI 生成算子源码评测脚本，支持完整流程（扫描→编译→安�
 # 查看算子详情
 ./scripts/run_evaluation.sh -a info --operator Exp
 
+# 查看 Season1 归档题集中的算子详情
+./scripts/run_evaluation.sh -a info --task-dir archives/season1/tasks --operator Mish
+
 # 查看配置
 ./scripts/run_evaluation.sh -a config
 ```

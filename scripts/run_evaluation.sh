@@ -486,7 +486,10 @@ build_cmd_args() {
             fi
             ;;
         info)
-            CMD_ARGS=(info)
+            CMD_ARGS=(info --bench-name "${BENCH_NAME}")
+            if [[ -n "${TASK_DIR}" ]]; then
+                CMD_ARGS+=(--task-dir "${TASK_DIR}")
+            fi
             if [[ -n "${OPERATOR}" ]]; then
                 CMD_ARGS+=(--operator "${OPERATOR}")
             fi

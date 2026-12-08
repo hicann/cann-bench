@@ -106,6 +106,30 @@ def test_list_keeps_task_dir_as_one_argument(tmp_path):
     assert argv[argv.index("--task-dir") + 1] == "/tmp/task path"
 
 
+@pytest.mark.parametrize(
+    ("bench_name", "task_dir"),
+    [("cann", "archives/season1/tasks"), ("custom", "/tmp/task path")],
+)
+def test_info_forwards_the_selected_suite(tmp_path, bench_name, task_dir):
+    argv, _, _ = _run_with_python_stub(
+        tmp_path,
+        [
+            "--action",
+            "info",
+            "--operator",
+            "Mish",
+            "--bench-name",
+            bench_name,
+            "--task-dir",
+            task_dir,
+        ],
+    )
+    assert argv[:3] == ["-m", "kernel_eval.cli", "info"]
+    assert argv[argv.index("--operator") + 1] == "Mish"
+    assert argv[argv.index("--bench-name") + 1] == bench_name
+    assert argv[argv.index("--task-dir") + 1] == task_dir
+
+
 def test_eval_keeps_all_directory_arguments_as_one_argument(tmp_path):
     argv, _, _ = _run_with_python_stub(
         tmp_path,
