@@ -240,9 +240,11 @@ Golden whl 打包脚本，将 tasks/ 下 golden.py 函数收集打包成纯 Pyth
 | `-t, --test <spec>` | 指定测试方法（如 TestConfig::test_default_config） |
 | `-x, --fail-fast` | 首次失败即停止 |
 | `-s, --no-capture` | 不捕获 stdout/stderr（调试用） |
-| `-j, --jobs <n>` | 并行执行（pytest-xdist） |
+| `-j, --jobs <n>` | 并行执行，需额外安装 `pytest-xdist` |
 | `--pdb` | 失败时进入 pdb 调试器 |
 | `-h, --help` | 显示帮助 |
+
+使用 `-j` 前，在运行测试的同一 Python 环境中执行 `python -m pip install pytest-xdist`。仓库的默认开发依赖不包含该插件，串行运行无需安装。
 
 ### 使用示例
 
