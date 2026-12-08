@@ -165,25 +165,16 @@ def yaml_to_csv(input_file: str, output_file: Optional[str] = None) -> bool:
         # 添加剩余的自定义字段
         csv_fields.extend(sorted(all_fields))
         
-        # 写入CSV文件
+        # 格式化所有用例后再覆盖输出，避免无效用例留下不完整的 CSV。
+        rows = [
+            {field: process_yaml_field(field, value) for field, value in case.items()}
+            for case in cases
+        ]
         with open(output_file, 'w', newline='', encoding='utf-8') as csvfile:
             writer = csv.DictWriter(csvfile, fieldnames=csv_fields)
-            
-            # 写入表头
             writer.writeheader()
-            
-            # 写入每行数据
-            for case in cases:
-                # 格式化每个字段
-                formatted_case = {}
-                for field, value in case.items():
-                    formatted_case[field] = process_yaml_field(field, value)
-                
-                # 确保所有字段都存在（缺失字段填充空字符串）
-                row = {field: formatted_case.get(field, '') for field in csv_fields}
-                
-                writer.writerow(row)
-        
+            writer.writerows(rows)
+
         print(f"成功：已将 {input_file} 转换为 {output_file}（共 {len(cases)} 个用例）")
         return True
         
