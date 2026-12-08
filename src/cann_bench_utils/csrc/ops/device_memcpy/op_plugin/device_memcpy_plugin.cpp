@@ -55,11 +55,18 @@ void device_memcpy_meta(const torch::Tensor &src, const torch::Tensor &dst)
 
 void device_memcpy_npu(const torch::Tensor &src, const torch::Tensor &dst)
 {
-    c10_npu::NPUGuard guard(src.device().index());
     device_memcpy_check(src, dst);
+
+    // Zero-element tensors are legal and must not reach the tiling path: there `blocks` becomes 0 and the
+    // block-size computation divides by it. Return before taking the guard, the stream or a launch.
+    int64_t totalBytes = src.numel() * static_cast<int64_t>(src.element_size());
+    if (totalBytes == 0) {
+        return;
+    }
+
+    c10_npu::NPUGuard guard(src.device().index());
     auto stream = c10_npu::getCurrentNPUStream().stream(false);
 
-    int64_t totalBytes = src.numel() * static_cast<int64_t>(src.element_size());
     int64_t numBlocks, blockBytes, tileSize;
     std::tie(numBlocks, blockBytes, tileSize) = calc_device_memcpy_tiling_params(totalBytes);
 

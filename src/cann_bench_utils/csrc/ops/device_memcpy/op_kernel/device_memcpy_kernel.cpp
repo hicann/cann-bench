@@ -79,9 +79,12 @@ std::tuple<int64_t, int64_t, int64_t> calc_device_memcpy_tiling_params(int64_t t
     plat->GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
     int64_t coreNum = plat->GetCoreNumAiv();
     if (coreNum <= 0) coreNum = 1;
+    int64_t tileSz = ubSize / PIPELINE_DEPTH / BUFFER_NUM;
+    // A non-positive size yields zero blocks, and the block-size computation below would divide by zero.
+    // Direct callers get a safe zero tiling instead of an undefined result.
+    if (totalBytes <= 0) return std::make_tuple(0, 0, tileSz);
     int64_t blocks = std::min(coreNum, (totalBytes + MIN_BYTES_PER_CORE - 1) / MIN_BYTES_PER_CORE);
     int64_t blkBytes = (totalBytes + blocks - 1) / blocks;
-    int64_t tileSz = ubSize / PIPELINE_DEPTH / BUFFER_NUM;
     return std::make_tuple(blocks, blkBytes, tileSz);
 }
 

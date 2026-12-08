@@ -227,6 +227,19 @@ class TestInputPool:
         assert item[0].dtype == torch.float16
         assert item[1].dtype == torch.int32
 
+    def test_mixed_empty_and_non_empty_inputs(self):
+        """同一输入池混有空张量与非空张量：空张量可 clone，非空张量内容一致且仍是独立存储"""
+        inputs = [_zeros(0, 3), _randn(2, 3)]
+        pool = InputPool(inputs, pool_size=2)
+
+        for _ in range(4):  # 轮换两轮，两次都会命中空张量与非空张量
+            item = pool.get_next()
+            assert item[0].numel() == 0
+            assert item[0].shape == (0, 3)
+            assert item[1].shape == (2, 3)
+            assert torch.equal(item[1].cpu(), inputs[1].cpu())
+            assert item[1].data_ptr() != inputs[1].data_ptr()
+
 
 @requires_pool_backend
 class TestCreateInputPool:
