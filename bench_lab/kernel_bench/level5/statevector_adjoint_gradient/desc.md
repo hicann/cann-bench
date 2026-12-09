@@ -125,7 +125,7 @@ statevector_adjoint_gradient(Tensor state, Tensor circuit, Tensor thetas, Tensor
 
 | 名称 | dtype | shape | 描述 |
 |------|-------|-------|------|
-| expval | float32 | [1] | 期望值 $\langle\psi_G|O|\psi_G\rangle$ |
+| expval | float32 | [1] | 期望值 $\langle\psi_G\vert O\vert\psi_G\rangle$ |
 | grads | float32 | [T] | $\partial\,\text{expval}/\partial\,\theta_t$，无参数贡献的分量为 0 |
 
 ### 数据类型

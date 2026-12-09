@@ -64,7 +64,7 @@ $B$ 链的奇异值增长率由 $K$ 的谱半径与 $\lambda$ 决定：乘满 $L
 | 规模 | 每片对数增长 $\Delta\tau\lambda_{\max}+\lambda$ | $L_\tau$ 片总跨度 | 后果 |
 |------|------|------|------|
 | $N=256$, $\Delta\tau=0.0625$, $\lambda=0.3$ | $\approx 1.46$ | $L_\tau = 64$: $e^{\pm 93}$ | **fp32 朴素连乘上溢**（上限 $e^{88.7}$）；实测 $L_\tau=192$ 链 fp32 直乘产出 inf/nan |
-| $N=100$, $\Delta\tau=0.125$, $\lambda=0.5$ | $\approx 1.94$ | $L_\tau = 192$: $e^{\pm 372}$ | fp64 直乘虽不上溢（上限 $e^{709.8}$），但小尺度早已淹没在大尺度的舍入噪声里：实测 $\log|\det|$ 偏差 $O(10^4)$、sign 随机翻号 |
+| $N=100$, $\Delta\tau=0.125$, $\lambda=0.5$ | $\approx 1.94$ | $L_\tau = 192$: $e^{\pm 372}$ | fp64 直乘虽不上溢（上限 $e^{709.8}$），但小尺度早已淹没在大尺度的舍入噪声里：实测 $\log\vert\det\vert$ 偏差 $O(10^4)$、sign 随机翻号 |
 | $N=24$, $\Delta\tau=0.125$, $\lambda=0.4$ | $\approx 1.0$ | $L_\tau = 96$: $e^{\pm 92}$ | 已用 mpmath 高精度参考证实：fp64 朴素 greens 偏差 $O(1)$、logdet 偏差 $O(10^2)$、**sign 输出错误**，而稳定化链偏差 < 1.2e-13 |
 
 ### QR-UDT 稳定化（本算子验证过的具体形式）
@@ -143,7 +143,7 @@ dqmc_hubbard_greens(Tensor aux_field, Tensor kinetic, float lam, float dtau, int
 |------|-------|-------|------|
 | greens | float32 | [N, N] | 等时 Green 函数 $A^{-1}$ |
 | sign | int32 | [1] | $\mathrm{sgn}(\det A) \in \{-1, +1\}$（零容差） |
-| logdet | float32 | [1] | $\log|\det A|$ |
+| logdet | float32 | [1] | $\log\vert\det A\vert$ |
 
 ### 数据类型
 
