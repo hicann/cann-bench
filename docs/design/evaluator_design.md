@@ -388,7 +388,7 @@ src/kernel_eval/
 | `compare.py` | 张量对比引擎：compare_tensors 主入口；MERE/MARE 计算；小值域兜底判定（ErrorCount 比值）；相消处理（CPU 同精度对照）；整数精确匹配；多输出支持 |
 | `thresholds.py` | 精度阈值表：单一事实来源（PRECISION_THRESHOLDS dict）；Config 拷贝后可通过 op_info.precision_thresholds 覆盖单 dtype |
 | `baseline_resolver.py` | Baseline 解析：多硬件 dict 格式（{910b2: 40.2, 910b1: 45.1}）；平台别名映射（Ascend910B2→910b2、Ascend910_93 系列→910c） |
-| `baseline_store.py` | BaselineStore：从 metadata/<hardware>.json 集中加载；逐级向上查找 metadata/ 目录；多平台 fallback（910b1→910b2）；三级嵌套 JSON 格式（level→op→case_id） |
+| `baseline_store.py` | BaselineStore：从 `metadata/<hardware>.json` 集中加载；逐级向上查找 metadata/ 目录；多平台 fallback（910b1→910b2）；三级嵌套 JSON 格式（level→op→case_id） |
 | `naming.py` | PascalCase→snake_case：camel_to_snake + snake_case_candidates（多候选模糊匹配，处理 3D/ROI/NMS 等特殊情况） |
 | `param_builder.py` | 参数构建：合并后的统一方法，根据 golden 签名 + case attrs 构建调用参数 |
 | `tensor_utils.py` | 张量工具：tensors_to_cpu（保持精度）、tensors_to_fp64_cpu（升精度到 float64） |
@@ -1024,7 +1024,7 @@ def geometric_mean_speedup(speedups):
 ### Phase 5：性能评测增强
 
 1. PerfMetricStrategy 策略模式（KernelDetailsStrategy/TraceViewStrategy/MsProfSummaryStrategy）
-2. BaselineStore 集中存储（metadata/<hardware>.json + 多平台 fallback）
+2. BaselineStore 集中存储（`metadata/<hardware>.json` + 多平台 fallback）
 3. ProfFileLocations 文件定位数据类
 
 ### Phase 6：进程调度增强

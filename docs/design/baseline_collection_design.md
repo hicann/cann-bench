@@ -659,7 +659,7 @@ src/kernel_eval/                 # 不修改任何文件
 | 数据解析 | Pattern 区间 (op_summary) | MsProfSummaryStrategy（msprof summary） |
 | 输入构建 | inputs.py（原地引用） | inputs.py（迁移到 scripts/baseline/） |
 | Case 发现 | 手动枚举 (LEVEL1_OPS 等硬编码列表) | CannTaskLoader + CannCaseLoader（自动发现） |
-| 输出格式 | baseline_perf_<soc>_<ts>.json | metadata/<hardware>.json 格式（默认写隔离目录 scripts/baseline/output/） |
+| 输出格式 | `baseline_perf_<soc>_<ts>.json` | `metadata/<hardware>.json` 格式（默认写隔离目录 scripts/baseline/output/） |
 
 ### 8.2 `apply_baselines.py` (inner/tests/)
 

@@ -459,9 +459,9 @@ benchmark 总分     = Σ_{所有算子} EachOperatorScore
 
 ### 4.4 精度标准
 
-当前采用[生态算子精度标准](https://gitcode.com/cann/opbase/blob/master/docs/zh/ops_precision_standard/experimental_standard.md)，后续会引入[昇腾算子精度标准](https://gitcode.com/cann/opbase/blob/master/docs/zh/ops_precision_standard/commercial_standard.md)。
+精度比对方法参考 [TTK 精度比对说明](https://gitcode.com/cann/ops-test-kit/blob/master/docs/reference/precision_comparison.md)。当前采用统计相对误差（`stat_rel_err`）方式，后续会引入三方交叉校验（`cross_check`）。
 
-**生态算子精度标准**
+**统计相对误差（`stat_rel_err`）**
 ##### 误差指标
 
 该标准主要用来衡量生态贡献中（贡献在experimental目录下）的计算类算子精度是否达标，通过该标准作为生态贡献的必要条件。

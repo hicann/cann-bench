@@ -1353,7 +1353,7 @@ src/kernel_eval/
 | **utils** | param_builder.py | 参数构建（签名解析 + null 位处理） |
 | **utils** | path_resolver.py | 路径解析 |
 | **utils** | baseline_resolver.py | Baseline 解析（多硬件 dict + 平台别名映射） |
-| **utils** | baseline_store.py | BaselineStore（metadata/<hw>.json 集中存储 + 向上查找 + 多平台 fallback） |
+| **utils** | baseline_store.py | BaselineStore（`metadata/<hw>.json` 集中存储 + 向上查找 + 多平台 fallback） |
 | **utils** | compare.py | 张量对比引擎（compare_tensors + MERE/MARE + 小值域 + 相消 + 整数匹配 + 多输出） |
 | **utils** | thresholds.py | PRECISION_THRESHOLDS 精度阈值表（单一事实来源，Config 可覆盖） |
 | **utils** | dtype_mapper.py | dtype 字符串映射 |

@@ -337,7 +337,7 @@ def get_output(
 
 ### 3.1 章节结构
 
-```markdown
+````markdown
 # <OpName> 算子 API 描述
 
 ## 1. 算子简介
@@ -416,6 +416,7 @@ import cann_bench
 <示例代码>
 y = cann_bench.<op_name>(x, weight, bias, stride, padding, dilation, groups)
 ```
+````
 
 ### 3.2 与 proto.yaml 的一致性要求
 

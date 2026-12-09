@@ -544,7 +544,7 @@
       "level": "L4",
       "path": "tasks/level4/attention_residual",
       "files_sha256": {
-        "desc.md": "5eb025defbff0498d7f41f23e967080eae022dbb8adffd969aaf35c6a61c1c25",
+        "desc.md": "ed451af3efb2283ec3d3783f1aedf3fe3eb90fa4c29d298b9f00f9b14147f129",
         "proto.yaml": "2d85e237072501be7205cf85c82739d4b1be17a37c74fe80acf1f857db19aa73",
         "golden.py": "cf90b8476c4fabbc5be348baf48b44c0ce63ff44798f5479100232762217795a",
         "cases.yaml": "d6d35f240ab979fce0f7e8ae35c27ab1fd6bb00213d0bcbd65e9ce28dcc16792",
