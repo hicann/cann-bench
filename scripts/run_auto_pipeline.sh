@@ -30,10 +30,12 @@ fi
 # 从 CLI 参数中自动检测 --workspace，若存在 cannbot-skills 结构则建立
 # .opencode/agents/ + .opencode/skills/ 软链接，无感完成 agent 注册
 _prev=""
+_PTO_WS=""
 for _i in "$@"; do
     if [[ "${_prev}" == "--workspace" ]]; then
         _PTO_WS="${_i}"
-        break
+    elif [[ "${_i}" == --workspace=* ]]; then
+        _PTO_WS="${_i#--workspace=}"
     fi
     _prev="${_i}"
 done
