@@ -90,7 +90,7 @@ bash "${SCRIPT_DIR}/scripts/build_wheel.sh"
 
 if [[ "${INSTALL}" == "true" ]]; then
     echo "=== Installing wheel package ==="
-    pip install ${DIST_DIR}/cann_bench*.whl --force-reinstall --no-deps
+    pip install "${DIST_DIR}"/cann_bench*.whl --force-reinstall --no-deps
 fi
 
 echo ""
