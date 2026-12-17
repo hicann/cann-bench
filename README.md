@@ -47,9 +47,21 @@ $$
 \text{HAP}_i = \frac{T_{\text{baseline},i} - T_{\text{HW},i}}{(T_{\text{cand},i} - T_{\text{HW},i}) + (T_{\text{baseline},i} - T_{\text{HW},i})}
 $$
 
-其中 `T_HW = t_hw_us` 为硬件理论性能上界，`T_baseline = baseline_perf_us` 为CANN基线性能（由于torch接口功能限制，部分基线实现由算子拼接得到）——二者均由 `<bench>/tasks/metadata/<hardware>.json` 按硬件提供（不再内嵌于 cases.yaml/csv）；`T_cand` 为候选 kernel 实测时间。这个公式的设计保证了如果性能低于基线（T_cand > T_baseline），HAP 为 0-0.5；如果性能优于基线（T_cand < T_baseline），HAP 0.5 以上；如果性能达到硬件上界或更高（T_cand <= T_HW），HAP 为 1 以上。
+同一硬件、同一用例下，`T_cand` 是候选 kernel 的实测耗时。`T_baseline`（`baseline_perf_us`）是用于比较的基线耗时，`T_HW`（`t_hw_us`）是硬件模型估算的理论下限耗时。后两者由评测集按硬件提供，主评测集见 [tasks/metadata](tasks/metadata)。
 
-基线来源以对应 metadata 的来源字段为准。MC2 A5 的 950DT 有 300 条固定实测基线，950PR 有 180 条固定实测基线；理论下界 `t_hw_us` 与实测耗时分别维护。来源、适用范围及无 NPU 自检命令见 [MC2 A5 模型说明](docs/hap_thw_model/mc2_a5.md)。
+**AI 基线**指由 AI 生成、未经极致调优的参考实现。以该实现的实测耗时为基线时，相对基线加速比大于 1 表示候选实现耗时更短。受 PyTorch 接口限制，部分参考实现还会组合多个算子来完成功能。
+
+例如，某用例的基线耗时为 90 μs，硬件理论下限耗时为 30 μs，候选实现实测耗时为 45 μs。
+
+| 单用例指标 | 计算示例 | 如何理解 |
+| --- | --- | --- |
+| 相对基线加速比 | `T_baseline / T_cand = 90 / 45 = 2.00×` | 候选耗时为基线的一半 |
+| 理论加速比 | `T_HW / T_cand = 30 / 45 ≈ 0.67×` | 候选耗时为理论下限的 1.5 倍 |
+| HAP（上式） | `(90 - 30) / ((45 - 30) + (90 - 30)) = 0.80` | 性能得分，不能解读为加速倍数 |
+
+**如何核对基线来源？** 参考实现的生成方式和基线耗时的获取方式需要分别确认。请查看对应评测集的说明及元数据中的来源字段。例如，[Season 2 的 910c 元数据](tasks/metadata/910c.json) 在 `imputed_baseline_cases` 中列出用估算耗时补齐的用例。按该文件的 `imputed_baseline_formula`，补齐的基线耗时为理论下限耗时的 3 倍（四舍五入前），因此基线自身的理论加速比约为 1/3。这一估算规则不限定候选实现的加速比。
+
+MC2 A5 的 950DT 有 300 条固定实测基线，950PR 有 180 条固定实测基线；理论下界 `t_hw_us` 与实测耗时分别维护。来源、适用范围及无 NPU 自检命令见 [MC2 A5 模型说明](docs/hap_thw_model/mc2_a5.md)。
 
 > **HAP 是饱和型指标，不是加速比（speedup）。** 它衡量的是“候选 kernel 逼近硬件理论上界的程度”，而非“比 baseline 快多少倍”。当 baseline 本身很慢（$T_{\text{baseline}} \gg T_{\text{HW}}$）时，即使候选相对 baseline 有巨大的 speedup，HAP 也只会趋近于 1 附近而不会线性放大；只有 $T_{\text{cand}} < T_{\text{HW}}$（快于硬件理论上界）时 HAP 才会 > 1。
 >
