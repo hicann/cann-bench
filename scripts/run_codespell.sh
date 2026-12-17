@@ -10,6 +10,10 @@
 # -----------------------------------------------------------------------------------------------------------
 # codespell 输出留证：终端打印的同时写入 codespell_reports/codespell.log
 REPORT_DIR="codespell_reports"
-mkdir -p "$REPORT_DIR"
+mkdir -p "$REPORT_DIR" || exit 1
 codespell "$@" 2>&1 | tee "$REPORT_DIR/codespell.log"
-exit "${PIPESTATUS[0]}"
+status=("${PIPESTATUS[@]}")
+if (( status[0] != 0 )); then
+    exit "${status[0]}"
+fi
+exit "${status[1]}"
