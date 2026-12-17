@@ -1,8 +1,23 @@
 import csv
+import os
 
 import pytest
 
 from scripts.utils.yaml_to_csv import yaml_to_csv
+
+
+@pytest.mark.parametrize("hard_link", [False, True], ids=["same-path", "hard-link"])
+def test_yaml_to_csv_preserves_source_when_output_is_same_file(tmp_path, hard_link):
+    source = tmp_path / "cases.yaml"
+    original = b"cases: [{operator: Add, case_id: 1}]\n"
+    source.write_bytes(original)
+    output = source
+    if hard_link:
+        output = tmp_path / "cases.csv"
+        os.link(source, output)
+
+    assert yaml_to_csv(str(source), str(output)) is False
+    assert source.read_bytes() == original
 
 
 @pytest.mark.parametrize(

@@ -146,6 +146,9 @@ def yaml_to_csv(input_file: str, output_file: Optional[str] = None) -> bool:
         # 确定输出文件路径
         if output_file is None:
             output_file = os.path.splitext(input_file)[0] + '.csv'
+        if os.path.exists(output_file) and os.path.samefile(input_file, output_file):
+            print(f"错误：输出文件与输入文件指向同一文件：{output_file}", file=sys.stderr)
+            return False
         
         # 确定所有可能的字段
         all_fields = set()
