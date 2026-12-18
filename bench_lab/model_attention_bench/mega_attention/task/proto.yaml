@@ -1,0 +1,337 @@
+operator:
+  name: MegaAttentionDsl
+  category: FusedComposite
+  difficulty: L5
+  formula: |
+    R'[j] = BF16(post_mix[j]*x + sum_i comb_res_mix[i,j]*residual[i])
+    m = (fn @ flatten(R')) * rsqrt(mean(flatten(R')^2) + hc_norm_eps)
+    pre = sigmoid(m[:4]*mix_scales[0] + mix_bases[:4]) + hc_pre_eps
+    post = 2*sigmoid(m[4:8]*mix_scales[1] + mix_bases[4:8])
+    comb = sinkhorn(m[8:]*mix_scales[2] + mix_bases[8:], sinkhorn_eps, num_sinkhorn_iters)
+    x_norm = rmsnorm(sum_j previous_mix[j]*R'[j], rmsnorm_weight)
+    qr_norm = rmsnorm(WqA(x_norm), norm_weight_qr)
+    q = RoPE(WqB(qr_norm), rope_sin, rope_cos)
+    kv = RoPE(rmsnorm(WKV(x_norm), norm_weight_kv), rope_sin, rope_cos)
+    kv_cache_out[cache_index[t]] = mx_fp8(kv[t])       # 其余行与输入 kv_cache 相同
+    V = concat(valid_window(kv_cache_out), valid_cmp(cmp_kv))  # 每个 Query 保留重复项
+    scores = q @ V^T / sqrt(512)
+    attn = (exp(scores) @ V) / (sum(exp(scores), axis=-1, keepdims=True) + exp(sinks[..., None]))
+    # 无有效记录时输出零向量。分块和舍入顺序见 desc.md
+    y = WoB(WoA(RoPE^-1(attn)))
+    (y_ffn, new_residual2, new_post_mix2, new_comb_res_mix2, new_previous_mix2) = mhc(y, R', pre, post, comb)
+  description: 双缓存稀疏注意力解码的单 kernel 融合算子：前段 mHC、MXFP8 投影、RoPE 与 Window 写回、双页表稀疏 MLA、输出投影和后段 mHC，返回六个规格输出和更新后的 Window
+  shape_support: "B 为请求数，T=sum(seqused_q)，每个请求至少 1 行。历史长度按请求独立变化。W、C 为 Window、CMP 页表宽度，P、Q 为对应缓存池页数。64 个头，头维 512。"
+  attrs:
+  - name: hc_norm_eps
+    type: float
+    default: 1.0e-20
+    description: mHC 系数投影的 RMSNorm epsilon
+    required: false
+  - name: hc_pre_eps
+    type: float
+    default: 1.0e-06
+    description: pre 系数的下限增量
+    required: false
+  - name: sinkhorn_eps
+    type: float
+    default: 1.0e-06
+    description: Sinkhorn 每次归一化分母的增量
+    required: false
+  - name: num_sinkhorn_iters
+    type: int
+    default: 20
+    description: Sinkhorn 归一化轮数
+    required: false
+  - name: rmsnorm_eps
+    type: float
+    default: 1.0e-20
+    description: Q-down 与 KV 归一化的 epsilon
+    required: false
+  - name: norm_eps
+    type: float
+    default: 1.0e-20
+    description: 混合激活 RMSNorm 的 epsilon
+    required: false
+  - name: softmax_scale
+    type: float
+    default: 0.0
+    description: 固定为 0.0，注意力缩放取 1/sqrt(512)
+    required: false
+  - name: block_stride
+    type: int
+    default: 0
+    description: 固定为 0，缓存属性由输入布局推导
+    required: false
+  - name: row_stride
+    type: int
+    default: 0
+    description: 固定为 0，缓存属性由输入布局推导
+    required: false
+  - name: storage_bytes
+    type: int
+    default: 0
+    description: 固定为 0，缓存属性由输入布局推导
+    required: false
+  - name: mhc2_quant_mode
+    type: int
+    default: 0
+    description: 固定为 0，y_ffn 为 BF16
+    required: false
+  inputs:
+  - name: x
+    description: 传入分支激活
+    dtype:
+    - bfloat16
+    shape: "[T, 5120]"
+  - name: residual
+    description: 四路残差
+    dtype:
+    - bfloat16
+    shape: "[T, 4, 5120]"
+  - name: previous_mix
+    description: 上一层的 pre 系数
+    dtype:
+    - float32
+    shape: "[T, 4]"
+  - name: post_mix
+    description: 上一层的 post 系数
+    dtype:
+    - float32
+    shape: "[T, 4]"
+  - name: comb_res_mix
+    description: 上一层的 comb 系数
+    dtype:
+    - float32
+    shape: "[T, 4, 4]"
+  - name: fn
+    description: 前段 mHC 系数投影权重
+    dtype:
+    - float32
+    shape: "[24, 20480]"
+  - name: mix_scales
+    description: 前段 mHC 三段缩放
+    dtype:
+    - float32
+    shape: "[3]"
+  - name: mix_bases
+    description: 前段 mHC 偏置
+    dtype:
+    - float32
+    shape: "[24]"
+  - name: rmsnorm_weight
+    description: 前段 mHC 的 RMSNorm gamma
+    dtype:
+    - bfloat16
+    shape: "[5120]"
+  - name: wqa
+    description: WqA 权重，MX 尺度为 E8M0，沿 K 每 32 个元素一组
+    dtype:
+    - float8_e4m3fn
+    shape: "[1280, 5120]"
+  - name: wqb
+    description: WqB 权重
+    dtype:
+    - float8_e4m3fn
+    shape: "[32768, 1280]"
+  - name: wkv
+    description: WKV 权重
+    dtype:
+    - float8_e4m3fn
+    shape: "[512, 5120]"
+  - name: descale_wqa
+    description: WqA 的 MX 尺度
+    dtype:
+    - float8_e8m0fnu
+    shape: "[1280, 80, 2]"
+  - name: descale_wqb
+    description: WqB 的 MX 尺度
+    dtype:
+    - float8_e8m0fnu
+    shape: "[32768, 20, 2]"
+  - name: descale_wkv
+    description: WKV 的 MX 尺度
+    dtype:
+    - float8_e8m0fnu
+    shape: "[512, 80, 2]"
+  - name: norm_weight_qr
+    description: Q-down 归一化权重
+    dtype:
+    - float32
+    shape: "[1, 1280]"
+  - name: norm_weight_kv
+    description: KV 归一化权重
+    dtype:
+    - float32
+    shape: "[1, 512]"
+  - name: rope_sin
+    description: 正向 RoPE 正弦，每行 32 个系数作用于 64 个旋转维度
+    dtype:
+    - float32
+    shape: "[T, 32]"
+  - name: rope_cos
+    description: 正向 RoPE 余弦
+    dtype:
+    - float32
+    shape: "[T, 32]"
+  - name: cache_index
+    description: 展平后的物理 Window 写槽
+    dtype:
+    - int64
+    shape: "[T]"
+  - name: kv_cache
+    description: Window 缓存池，每行 544 字节，前 512 字节为 E4M3FN，后 32 字节为 16 个 BF16 scale；更新结果由 kv_cache_out 返回，允许在该张量上直接写入
+    dtype:
+    - uint8
+    shape: "[P, 128, 1, 544]"
+  - name: ori_sparse_indices
+    description: Window 的请求内逻辑位置，无效候选为 -1
+    dtype:
+    - int32
+    shape: "[T, 128]"
+  - name: ori_block_table
+    description: Window 页表，表项为物理页号
+    dtype:
+    - int32
+    shape: "[B, W]"
+  - name: ori_topk_length
+    description: 每个 Query 的有效 Window 列数
+    dtype:
+    - int32
+    shape: "[T]"
+  - name: sinks
+    description: 每个头的 sink
+    dtype:
+    - float32
+    shape: "[1, 64]"
+  - name: cmp_kv
+    description: CMP 缓存池，每行 544 字节，前 512 字节为 E4M3FN，后 32 字节为 16 个 BF16 scale；只读
+    dtype:
+    - uint8
+    shape: "[Q, 128, 1, 544]"
+  - name: cmp_sparse_indices
+    description: CMP 的请求内逻辑位置，无效候选为 -1
+    dtype:
+    - int32
+    shape: "[T, 512]"
+  - name: cmp_block_table
+    description: CMP 页表，表项为物理页号
+    dtype:
+    - int32
+    shape: "[B, C]"
+  - name: cmp_topk_length
+    description: 每个 Query 的有效 CMP 列数
+    dtype:
+    - int32
+    shape: "[T]"
+  - name: cu_seqlens_q
+    description: 每个请求的 Query 前缀和
+    dtype:
+    - int32
+    shape: "[B+1]"
+  - name: metadata
+    description: 占位参数，本任务固定为 None
+    dtype: []
+    shape: null
+    optional: true
+  - name: woa
+    description: WoA 权重，每组 8 个头的 4096 维投影到 1024 维
+    dtype:
+    - float8_e4m3fn
+    shape: "[8, 4096, 1024]"
+  - name: wob
+    description: WoB 权重
+    dtype:
+    - float8_e4m3fn
+    shape: "[8192, 5120]"
+  - name: descale_woa
+    description: WoA 的 MX 尺度
+    dtype:
+    - float8_e8m0fnu
+    shape: "[8, 64, 1024, 2]"
+  - name: descale_wob
+    description: WoB 的 MX 尺度
+    dtype:
+    - float8_e8m0fnu
+    shape: "[128, 5120, 2]"
+  - name: ep_rope_sin
+    description: 逆 RoPE 正弦
+    dtype:
+    - float32
+    shape: "[T, 32]"
+  - name: ep_rope_cos
+    description: 逆 RoPE 余弦
+    dtype:
+    - float32
+    shape: "[T, 32]"
+  - name: mhc2_fn
+    description: 后段 mHC 系数投影权重
+    dtype:
+    - float32
+    shape: "[24, 20480]"
+  - name: mhc2_scales
+    description: 后段 mHC 三段缩放
+    dtype:
+    - float32
+    shape: "[3]"
+  - name: mhc2_bases
+    description: 后段 mHC 偏置
+    dtype:
+    - float32
+    shape: "[24]"
+  - name: mhc2_gamma
+    description: 后段 mHC 的 RMSNorm gamma
+    dtype:
+    - bfloat16
+    shape: "[5120]"
+  - name: seqused_q
+    description: 每个请求的 Query 数
+    dtype:
+    - int32
+    shape: "[B]"
+  - name: cache_seqlens
+    description: 每个请求的 Window 逻辑 KV 长度
+    dtype:
+    - int32
+    shape: "[B]"
+  - name: cmp_cache_seqlens
+    description: 每个请求的 CMP 逻辑 KV 长度
+    dtype:
+    - int32
+    shape: "[B]"
+  outputs:
+  - name: qr_norm
+    description: 归一化后的 Q-down
+    dtype:
+    - bfloat16
+    shape: "[T, 1280]"
+  - name: new_residual2
+    description: 更新后的四路残差
+    dtype:
+    - bfloat16
+    shape: "[T, 4, 5120]"
+  - name: new_post_mix2
+    description: 供后续层使用的 post 系数
+    dtype:
+    - float32
+    shape: "[T, 4]"
+  - name: new_comb_res_mix2
+    description: 供后续层使用的 comb 系数
+    dtype:
+    - float32
+    shape: "[T, 4, 4]"
+  - name: y_ffn
+    description: FFN 的输入激活
+    dtype:
+    - bfloat16
+    shape: "[T, 5120]"
+  - name: new_previous_mix2
+    description: 供后续层使用的 pre 系数
+    dtype:
+    - float32
+    shape: "[T, 4]"
+  - name: kv_cache_out
+    description: 写入 cache_index 指定行后的 Window；写槽之外逐字节等于调用前的 kv_cache，允许与输入 kv_cache 共享存储
+    dtype:
+    - uint8
+    shape: "[P, 128, 1, 544]"
+  schema: mega_attention_dsl(Tensor x, Tensor residual, Tensor previous_mix, Tensor post_mix, Tensor comb_res_mix, Tensor fn, Tensor mix_scales, Tensor mix_bases, Tensor rmsnorm_weight, Tensor wqa, Tensor wqb, Tensor wkv, Tensor descale_wqa, Tensor descale_wqb, Tensor descale_wkv, Tensor norm_weight_qr, Tensor norm_weight_kv, Tensor rope_sin, Tensor rope_cos, Tensor cache_index, Tensor kv_cache, Tensor ori_sparse_indices, Tensor ori_block_table, Tensor ori_topk_length, Tensor sinks, Tensor cmp_kv, Tensor cmp_sparse_indices, Tensor cmp_block_table, Tensor cmp_topk_length, Tensor cu_seqlens_q, Tensor? metadata, Tensor woa, Tensor wob, Tensor descale_woa, Tensor descale_wob, Tensor ep_rope_sin, Tensor ep_rope_cos, Tensor mhc2_fn, Tensor mhc2_scales, Tensor mhc2_bases, Tensor mhc2_gamma, Tensor seqused_q, Tensor cache_seqlens, Tensor cmp_cache_seqlens, float hc_norm_eps=1e-20, float hc_pre_eps=1e-6, float sinkhorn_eps=1e-6, int num_sinkhorn_iters=20, float rmsnorm_eps=1e-20, float norm_eps=1e-20, float softmax_scale=0.0, int block_stride=0, int row_stride=0, int storage_bytes=0, int mhc2_quant_mode=0) -> (Tensor qr_norm, Tensor new_residual2, Tensor new_post_mix2, Tensor new_comb_res_mix2, Tensor y_ffn, Tensor new_previous_mix2, Tensor kv_cache_out)
